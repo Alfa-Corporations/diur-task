@@ -1,0 +1,45 @@
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+
+const baseURL = import.meta.env.VITE_API_URL;
+if (!baseURL) {
+  throw new Error("VITE_API_URL must be configured before starting the frontend");
+}
+
+export const api = axios.create({
+  baseURL,
+  withCredentials: true,
+  headers: { "Content-Type": "application/json" },
+});
+
+type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+let refreshRequest: Promise<void> | null = null;
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const config = error.config as RetryConfig | undefined;
+    const url = config?.url ?? "";
+    const isAuthEndpoint = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"].some(
+      (path) => url.endsWith(path),
+    );
+    if (error.response?.status !== 401 || !config || config._retried || isAuthEndpoint) {
+      return Promise.reject(error);
+    }
+
+    config._retried = true;
+    try {
+      if (!refreshRequest) {
+        refreshRequest = api.post("/auth/refresh").then(() => undefined);
+      }
+      await refreshRequest;
+      return api(config);
+    } catch (refreshError) {
+      return Promise.reject(refreshError);
+    } finally {
+      refreshRequest = null;
+    }
+  },
+);
+
+export const isUnauthorized = (error: unknown): boolean =>
+  axios.isAxiosError(error) && error.response?.status === 401;

@@ -1,0 +1,446 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                  String                @id @default(cuid())
+  email               String                @unique
+  passwordHash        String
+  displayName         String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  preferences          UserPreferences?
+  tasks               Task[]
+  meetings             Meeting[]
+  agreements           Agreement[]
+  calendarEvents       CalendarEvent[]
+  personalGoals        PersonalGoal[]
+  notifications        Notification[]
+  activities           ServiceActivity[]
+  agendaItems          AgendaItem[]
+  messageTemplates     MessageTemplate[]
+  personalMessages     PersonalMessage[]
+  notificationPreferences NotificationPreference[]
+}
+
+model Session {
+  id               String   @id @default(cuid())
+  userId           String
+  refreshTokenHash String
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  priority    TaskPriority @default(MEDIUM)
+  category    String?
+  status      TaskStatus @default(PENDING)
+  dueAt       DateTime?
+  reminderAt  DateTime?
+  repeatRule  String?
+  completedAt DateTime?
+  meetingId   String?
+  agreementId String?
+  meeting     Meeting? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  agreement   Agreement? @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+  subtasks    Subtask[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, dueAt])
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Subtask {
+  id          String   @id @default(cuid())
+  taskId      String
+  userId      String
+  title       String
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  @@index([taskId])
+  @@index([userId])
+}
+
+model UserPreferences {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  timezone              String   @default("UTC")
+  weekStartsOn          Int      @default(1)
+  notificationsEnabled  Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Meeting {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  location    String?
+  status      MeetingStatus @default(SCHEDULED)
+  durationMinutes Int @default(60)
+  startsAt    DateTime
+  endsAt      DateTime?
+  participants Json @default("[]")
+  agendaItems AgendaItem[]
+  minutes     MeetingMinutes?
+  agreements  Agreement[]
+  tasks       Task[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startsAt])
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model AgendaItem {
+  id          String   @id @default(cuid())
+  userId      String
+  meetingId   String
+  title       String
+  notes       String?
+  conclusion  String?
+  responsible String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  meeting     Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([meetingId, position])
+  @@index([userId])
+}
+
+model MeetingMinutes {
+  id          String   @id @default(cuid())
+  userId      String
+  meetingId   String   @unique
+  title       String?
+  content     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  meeting     Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model Agreement {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  responsible String?
+  observations String?
+  dueAt       DateTime?
+  meetingId   String?
+  completedAt DateTime?
+  meeting     Meeting? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  tasks       Task[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dueAt])
+}
+
+model CalendarEvent {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  category    String   @default("PERSONAL")
+  repeatRule  String?
+  reminderAt  DateTime?
+  meetingId   String?
+  taskId      String?
+  version     Int      @default(1)
+  deletedAt   DateTime?
+  startsAt    DateTime
+  endsAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startsAt])
+}
+
+model ServiceActivity {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  kind        String
+  location    String?
+  responsible String?
+  materials   String[]
+  startsAt    DateTime
+  endsAt      DateTime?
+  status      String @default("PLANNED")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startsAt])
+  @@index([userId, status])
+}
+
+model PersonalGoal {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  category    String @default("PERSONAL")
+  targetValue Float?
+  currentValue Float @default(0)
+  targetAt    DateTime?
+  steps       GoalStep[]
+  progress    GoalProgress[]
+  completedAt DateTime?
+  version     Int @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, targetAt])
+}
+
+model GoalStep {
+  id          String   @id @default(cuid())
+  goalId      String
+  userId      String
+  title       String
+  position    Int      @default(0)
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  goal        PersonalGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  @@index([goalId, position])
+  @@index([userId])
+}
+
+model GoalProgress {
+  id          String   @id @default(cuid())
+  goalId      String
+  userId      String
+  value       Float
+  note        String?
+  recordedAt  DateTime @default(now())
+  goal        PersonalGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  @@index([goalId, recordedAt])
+  @@index([userId])
+}
+
+model Habit {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  description String?
+  repeatRule  String @default("DAILY")
+  targetCount Int @default(1)
+  active      Boolean @default(true)
+  logs        HabitLog[]
+  version     Int @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId, active])
+}
+
+model HabitLog {
+  id          String   @id @default(cuid())
+  habitId     String
+  userId      String
+  completedAt DateTime @default(now())
+  note        String?
+  habit       Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  @@index([habitId, completedAt])
+  @@index([userId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model DiaryEntry {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String?
+  content     String
+  tags        String[]
+  entryDate   DateTime @default(now())
+  version     Int      @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId, entryDate])
+}
+
+model ScriptureStudy {
+  id          String   @id @default(cuid())
+  userId      String
+  reference   String
+  title       String?
+  notes       String?
+  reflection  String?
+  theme       String?
+  goal        String?
+  studiedAt   DateTime @default(now())
+  version     Int      @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId, studiedAt])
+}
+
+model LibraryItem {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  itemType    String @default("LINK")
+  category    String?
+  tags        String[]
+  url         String?
+  author      String?
+  notes       String?
+  favorite    Boolean @default(false)
+  version     Int      @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId, favorite])
+  @@index([userId, category])
+}
+
+model SyncOperation {
+  id          String   @id @default(cuid())
+  userId      String
+  operationId String   @unique
+  entityType  String
+  entityId    String
+  action      String
+  payload     Json
+  baseVersion Int?
+  status      String @default("PENDING")
+  conflictJson Json?
+  createdAt   DateTime @default(now())
+  appliedAt   DateTime?
+  @@index([userId, status])
+  @@index([entityType, entityId])
+}
+
+model IdempotencyRecord {
+  id           String   @id @default(cuid())
+  userId       String
+  operationKey String
+  responseJson Json
+  createdAt    DateTime @default(now())
+  @@unique([userId, operationKey])
+  @@index([userId, createdAt])
+}
+
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  category    String
+  content     String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId, category])
+}
+
+model PersonalMessage {
+  id          String   @id @default(cuid())
+  userId      String
+  templateId  String?
+  subject     String?
+  content     String
+  recipient   String?
+  category    String
+  status      String   @default("DRAFT")
+  sentAt      DateTime?
+  sourceType  String?
+  sourceId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, status])
+  @@index([userId, createdAt])
+}
+
+model NotificationPreference {
+  id                    String  @id @default(cuid())
+  userId                String  @unique
+  tasks                 Boolean @default(true)
+  deadlines             Boolean @default(true)
+  meetings              Boolean @default(true)
+  activities            Boolean @default(true)
+  goals                 Boolean @default(true)
+  habits                Boolean @default(true)
+  sync                  Boolean @default(true)
+  pushEnabled           Boolean @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
