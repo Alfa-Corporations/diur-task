@@ -3,7 +3,7 @@ import { env } from "../config/env.js";
 import { AppError } from "./errors.js";
 
 export async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
-  const origin = env.FRONTEND_ORIGINS.split(",")[0]?.trim();
+  const origin = env.FRONTEND_ORIGINS.split(",")[0]?.trim() || new URL(env.HOST).origin;
   if (!env.SMTP_HOST || !env.SMTP_PORT || !env.SMTP_FROM || !origin) {
     throw new AppError(503, "Password recovery email is not configured", "EMAIL_NOT_CONFIGURED");
   }

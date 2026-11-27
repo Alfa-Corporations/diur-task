@@ -19,6 +19,7 @@ import { CommunicationsPage } from "../pages/CommunicationsPage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { AIAssistantPage } from "../pages/AIAssistantPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { AsistentCount } from "../pages/AsistentCount";
 
 export function App() {
   return (
@@ -41,6 +42,7 @@ export function App() {
           <Route path="/acuerdos" element={<AgreementsPage />} />
           <Route path="/tareas" element={<TasksPage />} />
           <Route path="/actividades" element={<ActivitiesPage />} />
+          <Route path="/asistencia" element={<AsistentCount />} />
           <Route path="/comunicaciones" element={<CommunicationsPage />} />
           <Route path="/familia" element={<PersonalModulePage kind="family" />} />
           <Route path="/trabajo" element={<PersonalModulePage kind="work" />} />

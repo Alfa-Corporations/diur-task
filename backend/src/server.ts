@@ -1,6 +1,6 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
-import { prisma } from "./shared/prisma.js";
+import { pool } from "./shared/db.js";
 
 const server = app.listen(env.PORT, () => {
   console.info(`DIUR TASK API listening on port ${env.PORT}`);
@@ -9,7 +9,7 @@ const server = app.listen(env.PORT, () => {
 const shutdown = async (signal: string) => {
   console.info(`${signal} received; shutting down`);
   server.close(async (error) => {
-    await prisma.$disconnect();
+    await pool.end();
     if (error) {
       console.error("HTTP server shutdown failed", error);
       process.exitCode = 1;

@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
-import { env } from "../config/env.js";
-import { prisma } from "../shared/prisma.js";
+import { jwtAccessSecret } from "../config/env.js";
+import { query } from "../shared/db.js";
 import { AppError } from "../shared/errors.js";
 
 declare module "express-serve-static-core" {
@@ -18,20 +18,15 @@ export const authenticate: RequestHandler = async (request, _response, next) => 
   }
 
   try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as JwtPayload;
+    const payload = jwt.verify(token, jwtAccessSecret) as JwtPayload;
     if (typeof payload.sub !== "string" || typeof payload.sid !== "string") {
       throw new AppError(401, "Invalid access token", "UNAUTHENTICATED");
     }
 
-    const session = await prisma.session.findFirst({
-      where: {
-        id: payload.sid,
-        userId: payload.sub,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      select: { id: true },
-    });
+    const session = await query(
+      `SELECT "id" FROM "Session" WHERE "id" = $1 AND "userId" = $2 AND "revokedAt" IS NULL AND "expiresAt" > CURRENT_TIMESTAMP`,
+      [payload.sid, payload.sub],
+    );
     if (!session) {
       throw new AppError(401, "Session expired", "UNAUTHENTICATED");
     }

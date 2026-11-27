@@ -3,7 +3,8 @@ import { z } from "zod";
 import { authenticate } from "../../middleware/authenticate.js";
 import { asyncHandler } from "../../shared/async-handler.js";
 import { AppError } from "../../shared/errors.js";
-import { prisma } from "../../shared/prisma.js";
+import { deleteRows, insertRow, query, updateRow } from "../../shared/db.js";
+import { randomUUID } from "node:crypto";
 
 export const agendaRouter = Router();
 agendaRouter.use(authenticate);
@@ -22,14 +23,15 @@ agendaRouter.get(
   "/:meetingId/items",
   asyncHandler(async (request, response) => {
     const { meetingId } = z.object({ meetingId: z.string().min(1) }).parse(request.params);
-    const meeting = await prisma.meeting.findFirst({
-      where: { id: meetingId, userId: request.auth!.userId },
-    });
-    if (!meeting) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
-    const items = await prisma.agendaItem.findMany({
-      where: { meetingId, userId: request.auth!.userId },
-      orderBy: { position: "asc" },
-    });
+    const { rowCount } = await query(`SELECT 1 FROM "Meeting" WHERE "id" = $1 AND "userId" = $2`, [
+      meetingId,
+      request.auth!.userId,
+    ]);
+    if (!rowCount) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
+    const { rows: items } = await query(
+      `SELECT * FROM "AgendaItem" WHERE "meetingId" = $1 AND "userId" = $2 ORDER BY "position" ASC`,
+      [meetingId, request.auth!.userId],
+    );
     response.json({ data: { items } });
   }),
 );
@@ -39,12 +41,15 @@ agendaRouter.post(
   asyncHandler(async (request, response) => {
     const { meetingId } = z.object({ meetingId: z.string().min(1) }).parse(request.params);
     const input = agendaSchema.parse(request.body);
-    const meeting = await prisma.meeting.findFirst({
-      where: { id: meetingId, userId: request.auth!.userId },
-    });
-    if (!meeting) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
-    const item = await prisma.agendaItem.create({
-      data: { ...input, meetingId, userId: request.auth!.userId },
+    const { rowCount } = await query(`SELECT 1 FROM "Meeting" WHERE "id" = $1 AND "userId" = $2`, [
+      meetingId,
+      request.auth!.userId,
+    ]);
+    if (!rowCount) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
+    const item = await insertRow("AgendaItem", {
+      ...input,
+      meetingId,
+      userId: request.auth!.userId,
     });
     response.status(201).json({ data: { item } });
   }),
@@ -60,15 +65,12 @@ agendaRouter.patch(
       .partial()
       .refine((value) => Object.keys(value).length > 0)
       .parse(request.body);
-    const updated = await prisma.agendaItem.updateMany({
-      where: { id: itemId, meetingId, userId: request.auth!.userId },
-      data: input,
+    const item = await updateRow("AgendaItem", input, {
+      id: itemId,
+      meetingId,
+      userId: request.auth!.userId,
     });
-    if (updated.count !== 1)
-      throw new AppError(404, "Agenda item not found", "AGENDA_ITEM_NOT_FOUND");
-    const item = await prisma.agendaItem.findFirst({
-      where: { id: itemId, meetingId, userId: request.auth!.userId },
-    });
+    if (!item) throw new AppError(404, "Agenda item not found", "AGENDA_ITEM_NOT_FOUND");
     response.json({ data: { item } });
   }),
 );
@@ -79,11 +81,12 @@ agendaRouter.delete(
     const { meetingId, itemId } = z
       .object({ meetingId: z.string().min(1), itemId: z.string().min(1) })
       .parse(request.params);
-    const deleted = await prisma.agendaItem.deleteMany({
-      where: { id: itemId, meetingId, userId: request.auth!.userId },
+    const deleted = await deleteRows("AgendaItem", {
+      id: itemId,
+      meetingId,
+      userId: request.auth!.userId,
     });
-    if (deleted.count !== 1)
-      throw new AppError(404, "Agenda item not found", "AGENDA_ITEM_NOT_FOUND");
+    if (deleted !== 1) throw new AppError(404, "Agenda item not found", "AGENDA_ITEM_NOT_FOUND");
     response.status(204).end();
   }),
 );
@@ -99,15 +102,20 @@ agendaRouter.put(
       })
       .strict()
       .parse(request.body);
-    const meeting = await prisma.meeting.findFirst({
-      where: { id: meetingId, userId: request.auth!.userId },
-    });
-    if (!meeting) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
-    const minutes = await prisma.meetingMinutes.upsert({
-      where: { meetingId },
-      create: { ...input, meetingId, userId: request.auth!.userId },
-      update: input,
-    });
+    const { rowCount } = await query(`SELECT 1 FROM "Meeting" WHERE "id" = $1 AND "userId" = $2`, [
+      meetingId,
+      request.auth!.userId,
+    ]);
+    if (!rowCount) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
+    const {
+      rows: [minutes],
+    } = await query(
+      `INSERT INTO "MeetingMinutes" ("id", "meetingId", "userId", "title", "content", "updatedAt")
+       VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+       ON CONFLICT ("meetingId") DO UPDATE SET "title" = EXCLUDED."title", "content" = EXCLUDED."content", "updatedAt" = CURRENT_TIMESTAMP
+       RETURNING *`,
+      [randomUUID(), meetingId, request.auth!.userId, input.title ?? null, input.content],
+    );
     response.json({ data: { minutes } });
   }),
 );

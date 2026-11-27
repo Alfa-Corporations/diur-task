@@ -1,13 +1,18 @@
 import "dotenv/config";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-    PORT: z.coerce.number().int().positive().default(3000),
-    DATABASE_URL: z.string().url(),
-    JWT_ACCESS_SECRET: z.string().min(32),
-    JWT_REFRESH_SECRET: z.string().min(32),
+    DB_NAME: z.string().min(1),
+    DB_HOST: z.string().min(1),
+    DB_PASSWORD: z.string(),
+    DB_PORT: z.coerce.number().int().positive(),
+    DB_USER: z.string().min(1),
+    PORT: z.coerce.number().int().positive().default(8003),
+    HOST: z.string().url(),
+    SECRET_KEY: z.string().min(16),
     ACCESS_TOKEN_TTL: z.enum(["5m", "10m", "15m"]).default("15m"),
     REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(7),
     COOKIE_SECURE: z
@@ -16,8 +21,8 @@ const envSchema = z
       .transform((value) => value === "true"),
     COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
     COOKIE_DOMAIN: z.string().optional().default(""),
-    FRONTEND_ORIGINS: z.string().default("http://localhost:5173"),
-    CORS_ORIGINS: z.string().default("http://localhost:5173"),
+    CORS_ORIGINS: z.string().optional(),
+    FRONTEND_ORIGINS: z.string().optional().default(""),
     SMTP_HOST: z.string().optional().default(""),
     SMTP_PORT: z.preprocess(
       (value) => (value === "" ? undefined : value),
@@ -35,32 +40,33 @@ const envSchema = z
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(3).default(0),
   })
-  .superRefine((env, context) => {
-    if (env.COOKIE_SAME_SITE === "none" && !env.COOKIE_SECURE) {
+  .superRefine((config, context) => {
+    if (config.COOKIE_SAME_SITE === "none" && !config.COOKIE_SECURE) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["COOKIE_SECURE"],
         message: "COOKIE_SECURE must be true when COOKIE_SAME_SITE is none",
       });
     }
-    if (
-      env.NODE_ENV === "production" &&
-      (!env.COOKIE_SECURE || env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET)
-    ) {
+    if (config.NODE_ENV === "production" && !config.COOKIE_SECURE) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["COOKIE_SECURE"],
-        message: "Production requires secure cookies and distinct JWT secrets",
+        message: "Production requires secure cookies",
       });
     }
     if (
       Boolean(
-        env.SMTP_HOST || env.SMTP_PORT || env.SMTP_USER || env.SMTP_PASSWORD || env.SMTP_FROM,
+        config.SMTP_HOST ||
+        config.SMTP_PORT ||
+        config.SMTP_USER ||
+        config.SMTP_PASSWORD ||
+        config.SMTP_FROM,
       ) &&
-      (!env.SMTP_HOST ||
-        !env.SMTP_PORT ||
-        !env.SMTP_FROM ||
-        Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD))
+      (!config.SMTP_HOST ||
+        !config.SMTP_PORT ||
+        !config.SMTP_FROM ||
+        Boolean(config.SMTP_USER) !== Boolean(config.SMTP_PASSWORD))
     ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -78,8 +84,11 @@ if (!parsedEnv.success) {
 }
 
 export const env = parsedEnv.data;
+export const jwtAccessSecret = createHmac("sha256", env.SECRET_KEY)
+  .update("diur-task:access-token")
+  .digest("hex");
 export const corsOrigins = new Set(
-  env.CORS_ORIGINS.split(",")
+  [env.HOST, "http://localhost:5173", ...(env.CORS_ORIGINS ?? "").split(",")]
     .map((origin) => origin.trim())
     .filter(Boolean),
 );

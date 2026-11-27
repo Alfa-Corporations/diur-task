@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authenticate } from "../../middleware/authenticate.js";
 import { asyncHandler } from "../../shared/async-handler.js";
 import { AppError } from "../../shared/errors.js";
-import { prisma } from "../../shared/prisma.js";
+import { deleteRows, insertRow, query, updateRow } from "../../shared/db.js";
 
 export const communicationsRouter = Router();
 communicationsRouter.use(authenticate);
@@ -19,10 +19,10 @@ const templateSchema = z
 communicationsRouter.get(
   "/templates",
   asyncHandler(async (request, response) => {
-    const templates = await prisma.messageTemplate.findMany({
-      where: { userId: request.auth!.userId },
-      orderBy: { updatedAt: "desc" },
-    });
+    const { rows: templates } = await query(
+      `SELECT * FROM "MessageTemplate" WHERE "userId" = $1 ORDER BY "updatedAt" DESC`,
+      [request.auth!.userId],
+    );
     response.json({ data: { templates } });
   }),
 );
@@ -31,8 +31,9 @@ communicationsRouter.post(
   "/templates",
   asyncHandler(async (request, response) => {
     const input = templateSchema.parse(request.body);
-    const template = await prisma.messageTemplate.create({
-      data: { userId: request.auth!.userId, ...input },
+    const template = await insertRow("MessageTemplate", {
+      userId: request.auth!.userId,
+      ...input,
     });
     response.status(201).json({ data: { template } });
   }),
@@ -46,14 +47,11 @@ communicationsRouter.patch(
       .partial()
       .refine((value) => Object.keys(value).length > 0)
       .parse(request.body);
-    const updated = await prisma.messageTemplate.updateMany({
-      where: { id, userId: request.auth!.userId },
-      data: input,
+    const template = await updateRow("MessageTemplate", input, {
+      id,
+      userId: request.auth!.userId,
     });
-    if (updated.count !== 1) throw new AppError(404, "Template not found", "TEMPLATE_NOT_FOUND");
-    const template = await prisma.messageTemplate.findFirst({
-      where: { id, userId: request.auth!.userId },
-    });
+    if (!template) throw new AppError(404, "Template not found", "TEMPLATE_NOT_FOUND");
     response.json({ data: { template } });
   }),
 );
@@ -62,10 +60,8 @@ communicationsRouter.delete(
   "/templates/:id",
   asyncHandler(async (request, response) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
-    const deleted = await prisma.messageTemplate.deleteMany({
-      where: { id, userId: request.auth!.userId },
-    });
-    if (deleted.count !== 1) throw new AppError(404, "Template not found", "TEMPLATE_NOT_FOUND");
+    const deleted = await deleteRows("MessageTemplate", { id, userId: request.auth!.userId });
+    if (deleted !== 1) throw new AppError(404, "Template not found", "TEMPLATE_NOT_FOUND");
     response.status(204).end();
   }),
 );
@@ -86,10 +82,10 @@ const messageSchema = z
 communicationsRouter.get(
   "/messages",
   asyncHandler(async (request, response) => {
-    const messages = await prisma.personalMessage.findMany({
-      where: { userId: request.auth!.userId },
-      orderBy: { updatedAt: "desc" },
-    });
+    const { rows: messages } = await query(
+      `SELECT * FROM "PersonalMessage" WHERE "userId" = $1 ORDER BY "updatedAt" DESC`,
+      [request.auth!.userId],
+    );
     response.json({ data: { messages } });
   }),
 );
@@ -99,13 +95,16 @@ communicationsRouter.post(
   asyncHandler(async (request, response) => {
     const input = messageSchema.parse(request.body);
     if (input.templateId) {
-      const template = await prisma.messageTemplate.findFirst({
-        where: { id: input.templateId, userId: request.auth!.userId },
-      });
-      if (!template) throw new AppError(404, "Template not found", "TEMPLATE_NOT_FOUND");
+      const { rowCount } = await query(
+        `SELECT 1 FROM "MessageTemplate" WHERE "id" = $1 AND "userId" = $2`,
+        [input.templateId, request.auth!.userId],
+      );
+      if (!rowCount) throw new AppError(404, "Template not found", "TEMPLATE_NOT_FOUND");
     }
-    const message = await prisma.personalMessage.create({
-      data: { userId: request.auth!.userId, ...input, status: input.status ?? "DRAFT" },
+    const message = await insertRow("PersonalMessage", {
+      userId: request.auth!.userId,
+      ...input,
+      status: input.status ?? "DRAFT",
     });
     response.status(201).json({ data: { message } });
   }),
@@ -119,17 +118,15 @@ communicationsRouter.patch(
       .partial()
       .refine((value) => Object.keys(value).length > 0)
       .parse(request.body);
-    const updated = await prisma.personalMessage.updateMany({
-      where: { id, userId: request.auth!.userId },
-      data: {
+    const message = await updateRow(
+      "PersonalMessage",
+      {
         ...input,
         sentAt: input.status === "COMPLETED" ? new Date() : undefined,
       },
-    });
-    if (updated.count !== 1) throw new AppError(404, "Message not found", "MESSAGE_NOT_FOUND");
-    const message = await prisma.personalMessage.findFirst({
-      where: { id, userId: request.auth!.userId },
-    });
+      { id, userId: request.auth!.userId },
+    );
+    if (!message) throw new AppError(404, "Message not found", "MESSAGE_NOT_FOUND");
     response.json({ data: { message } });
   }),
 );
@@ -138,10 +135,8 @@ communicationsRouter.delete(
   "/messages/:id",
   asyncHandler(async (request, response) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
-    const deleted = await prisma.personalMessage.deleteMany({
-      where: { id, userId: request.auth!.userId },
-    });
-    if (deleted.count !== 1) throw new AppError(404, "Message not found", "MESSAGE_NOT_FOUND");
+    const deleted = await deleteRows("PersonalMessage", { id, userId: request.auth!.userId });
+    if (deleted !== 1) throw new AppError(404, "Message not found", "MESSAGE_NOT_FOUND");
     response.status(204).end();
   }),
 );

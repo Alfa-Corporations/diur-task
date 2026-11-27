@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authenticate } from "../../middleware/authenticate.js";
 import { asyncHandler } from "../../shared/async-handler.js";
 import { AppError } from "../../shared/errors.js";
-import { prisma } from "../../shared/prisma.js";
+import { insertRow, query as dbQuery, updateRow } from "../../shared/db.js";
 
 export const calendarRouter = Router();
 calendarRouter.use(authenticate);
@@ -32,22 +32,24 @@ calendarRouter.get(
         category: z.string().optional(),
       })
       .parse(request.query);
-    const events = await prisma.calendarEvent.findMany({
-      where: {
-        userId: request.auth!.userId,
-        deletedAt: null,
-        ...(query.from || query.to
-          ? {
-              startsAt: {
-                ...(query.from ? { gte: new Date(query.from) } : {}),
-                ...(query.to ? { lte: new Date(query.to) } : {}),
-              },
-            }
-          : {}),
-        ...(query.category ? { category: query.category } : {}),
-      },
-      orderBy: { startsAt: "asc" },
-    });
+    const values: unknown[] = [request.auth!.userId];
+    const conditions = [`"userId" = $1`, `"deletedAt" IS NULL`];
+    if (query.from) {
+      values.push(new Date(query.from));
+      conditions.push(`"startsAt" >= $${values.length}`);
+    }
+    if (query.to) {
+      values.push(new Date(query.to));
+      conditions.push(`"startsAt" <= $${values.length}`);
+    }
+    if (query.category) {
+      values.push(query.category);
+      conditions.push(`"category" = $${values.length}`);
+    }
+    const { rows: events } = await dbQuery(
+      `SELECT * FROM "CalendarEvent" WHERE ${conditions.join(" AND ")} ORDER BY "startsAt" ASC`,
+      values,
+    );
     response.json({ data: { events } });
   }),
 );
@@ -57,30 +59,30 @@ calendarRouter.post(
   asyncHandler(async (request, response) => {
     const input = eventSchema.parse(request.body);
     if (input.meetingId) {
-      const meeting = await prisma.meeting.findFirst({
-        where: { id: input.meetingId, userId: request.auth!.userId },
-      });
-      if (!meeting) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
+      const { rowCount } = await dbQuery(
+        `SELECT 1 FROM "Meeting" WHERE "id" = $1 AND "userId" = $2`,
+        [input.meetingId, request.auth!.userId],
+      );
+      if (!rowCount) throw new AppError(404, "Meeting not found", "MEETING_NOT_FOUND");
     }
     if (input.taskId) {
-      const task = await prisma.task.findFirst({
-        where: { id: input.taskId, userId: request.auth!.userId },
-      });
-      if (!task) throw new AppError(404, "Task not found", "TASK_NOT_FOUND");
+      const { rowCount } = await dbQuery(`SELECT 1 FROM "Task" WHERE "id" = $1 AND "userId" = $2`, [
+        input.taskId,
+        request.auth!.userId,
+      ]);
+      if (!rowCount) throw new AppError(404, "Task not found", "TASK_NOT_FOUND");
     }
-    const event = await prisma.calendarEvent.create({
-      data: {
-        userId: request.auth!.userId,
-        title: input.title,
-        description: input.description,
-        category: input.category,
-        startsAt: new Date(input.startsAt),
-        endsAt: input.endsAt ? new Date(input.endsAt) : null,
-        repeatRule: input.repeatRule,
-        reminderAt: input.reminderAt ? new Date(input.reminderAt) : null,
-        meetingId: input.meetingId,
-        taskId: input.taskId,
-      },
+    const event = await insertRow("CalendarEvent", {
+      userId: request.auth!.userId,
+      title: input.title,
+      description: input.description,
+      category: input.category,
+      startsAt: new Date(input.startsAt),
+      endsAt: input.endsAt ? new Date(input.endsAt) : null,
+      repeatRule: input.repeatRule,
+      reminderAt: input.reminderAt ? new Date(input.reminderAt) : null,
+      meetingId: input.meetingId,
+      taskId: input.taskId,
     });
     response.status(201).json({ data: { event } });
   }),
@@ -94,9 +96,9 @@ calendarRouter.patch(
       .partial()
       .refine((value) => Object.keys(value).length > 0)
       .parse(request.body);
-    const updated = await prisma.calendarEvent.updateMany({
-      where: { id, userId: request.auth!.userId, deletedAt: null },
-      data: {
+    const event = await updateRow(
+      "CalendarEvent",
+      {
         ...input,
         startsAt: input.startsAt ? new Date(input.startsAt) : undefined,
         endsAt:
@@ -108,11 +110,11 @@ calendarRouter.patch(
               ? new Date(input.reminderAt)
               : null,
       },
-    });
-    if (updated.count !== 1) throw new AppError(404, "Calendar event not found", "EVENT_NOT_FOUND");
-    const event = await prisma.calendarEvent.findFirst({
-      where: { id, userId: request.auth!.userId, deletedAt: null },
-    });
+      { id, userId: request.auth!.userId, deletedAt: null },
+      true,
+      ["version"],
+    );
+    if (!event) throw new AppError(404, "Calendar event not found", "EVENT_NOT_FOUND");
     response.json({ data: { event } });
   }),
 );
@@ -121,11 +123,12 @@ calendarRouter.delete(
   "/events/:id",
   asyncHandler(async (request, response) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
-    const deleted = await prisma.calendarEvent.updateMany({
-      where: { id, userId: request.auth!.userId, deletedAt: null },
-      data: { deletedAt: new Date(), version: { increment: 1 } },
-    });
-    if (deleted.count !== 1) throw new AppError(404, "Calendar event not found", "EVENT_NOT_FOUND");
+    const deleted = await dbQuery(
+      `UPDATE "CalendarEvent" SET "deletedAt" = CURRENT_TIMESTAMP, "version" = "version" + 1, "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = $1 AND "userId" = $2 AND "deletedAt" IS NULL RETURNING "id"`,
+      [id, request.auth!.userId],
+    );
+    if (deleted.rowCount !== 1)
+      throw new AppError(404, "Calendar event not found", "EVENT_NOT_FOUND");
     response.status(204).end();
   }),
 );

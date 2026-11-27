@@ -17,12 +17,12 @@ front/
   src/lib/                 cliente HTTP
   src/pages/               páginas
 backend/
-  prisma/                  esquema y migraciones
+  migrations/              migraciones SQL de PostgreSQL
   src/config/              entorno validado
   src/middleware/          autenticación, errores y origen
   src/modules/auth/        registro, login, refresh y logout
   src/modules/tasks/       ejemplo de recurso privado
-  src/shared/              errores y utilidades compartidas
+  src/shared/              errores, utilidades y conexión pg
   tests/                   integración de API y aislamiento
 ```
 

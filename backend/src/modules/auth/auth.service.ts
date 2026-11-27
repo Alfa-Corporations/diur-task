@@ -1,11 +1,31 @@
-import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypto";
 import argon2 from "argon2";
 import jwt from "jsonwebtoken";
-import { env } from "../../config/env.js";
+import type { QueryResultRow } from "pg";
+import { env, jwtAccessSecret } from "../../config/env.js";
 import { AppError } from "../../shared/errors.js";
 import { sendPasswordResetEmail } from "../../shared/mail.js";
-import { prisma } from "../../shared/prisma.js";
+import { query, withTransaction } from "../../shared/db.js";
 import type { CredentialsInput } from "./auth.schemas.js";
+
+interface UserRow extends QueryResultRow {
+  id: string;
+  email: string;
+  passwordHash: string;
+  displayName: string | null;
+  createdAt: Date;
+}
+
+interface SessionRow extends QueryResultRow {
+  id: string;
+  userId: string;
+  refreshTokenHash: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  email: string;
+  displayName: string | null;
+  createdAt: Date;
+}
 
 const refreshExpiry = (): Date =>
   new Date(Date.now() + env.REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
@@ -22,17 +42,12 @@ const createRefreshSecret = (): string => randomBytes(32).toString("base64url");
 const encodeRefreshCookie = (sessionId: string, secret: string): string => `${sessionId}.${secret}`;
 
 const makeAccessToken = (userId: string, sessionId: string): string =>
-  jwt.sign({ sid: sessionId }, env.JWT_ACCESS_SECRET, {
+  jwt.sign({ sid: sessionId }, jwtAccessSecret, {
     subject: userId,
     expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions["expiresIn"],
   });
 
-const publicUser = (user: {
-  id: string;
-  email: string;
-  displayName: string | null;
-  createdAt: Date;
-}) => ({
+const publicUser = (user: Pick<UserRow, "id" | "email" | "displayName" | "createdAt">) => ({
   id: user.id,
   email: user.email,
   displayName: user.displayName,
@@ -44,13 +59,16 @@ export const register = async (input: CredentialsInput) => {
   const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
 
   try {
-    const user = await prisma.user.create({
-      data: { email, passwordHash },
-      select: { id: true, email: true, displayName: true, createdAt: true },
-    });
-    return publicUser(user);
+    const {
+      rows: [user],
+    } = await query<UserRow>(
+      `INSERT INTO "User" ("id", "email", "passwordHash", "updatedAt") VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+       RETURNING "id", "email", "passwordHash", "displayName", "createdAt"`,
+      [randomUUID(), email, passwordHash],
+    );
+    return publicUser(user!);
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
       throw new AppError(409, "An account with this email already exists", "EMAIL_IN_USE");
     }
     throw error;
@@ -58,27 +76,25 @@ export const register = async (input: CredentialsInput) => {
 };
 
 export const login = async (input: CredentialsInput) => {
-  const user = await prisma.user.findUnique({
-    where: { email: input.email.toLowerCase() },
-  });
+  const {
+    rows: [user],
+  } = await query<UserRow>(`SELECT * FROM "User" WHERE "email" = $1`, [input.email.toLowerCase()]);
   if (!user || !(await argon2.verify(user.passwordHash, input.password))) {
     throw new AppError(401, "Invalid email or password", "INVALID_CREDENTIALS");
   }
 
   const refreshSecret = createRefreshSecret();
-  const session = await prisma.session.create({
-    data: {
-      userId: user.id,
-      refreshTokenHash: hashToken(refreshSecret),
-      expiresAt: refreshExpiry(),
-    },
-    select: { id: true },
-  });
+  const {
+    rows: [session],
+  } = await query<{ id: string } & QueryResultRow>(
+    `INSERT INTO "Session" ("id", "userId", "refreshTokenHash", "expiresAt") VALUES ($1, $2, $3, $4) RETURNING "id"`,
+    [randomUUID(), user.id, hashToken(refreshSecret), refreshExpiry()],
+  );
 
   return {
     user: publicUser(user),
-    accessToken: makeAccessToken(user.id, session.id),
-    refreshToken: encodeRefreshCookie(session.id, refreshSecret),
+    accessToken: makeAccessToken(user.id, session!.id),
+    refreshToken: encodeRefreshCookie(session!.id, refreshSecret),
   };
 };
 
@@ -88,21 +104,26 @@ export const changePassword = async (
   currentPassword: string,
   newPassword: string,
 ): Promise<void> => {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { passwordHash: true },
-  });
+  const {
+    rows: [user],
+  } = await query<{ passwordHash: string } & QueryResultRow>(
+    `SELECT "passwordHash" FROM "User" WHERE "id" = $1`,
+    [userId],
+  );
   if (!user || !(await argon2.verify(user.passwordHash, currentPassword))) {
     throw new AppError(400, "Current password is incorrect", "INVALID_CURRENT_PASSWORD");
   }
   const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
-    prisma.session.updateMany({
-      where: { userId, id: { not: sessionId }, revokedAt: null },
-      data: { revokedAt: new Date() },
-    }),
-  ]);
+  await withTransaction(async (client) => {
+    await client.query(
+      `UPDATE "User" SET "passwordHash" = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = $2`,
+      [passwordHash, userId],
+    );
+    await client.query(
+      `UPDATE "Session" SET "revokedAt" = CURRENT_TIMESTAMP WHERE "userId" = $1 AND "id" <> $2 AND "revokedAt" IS NULL`,
+      [userId, sessionId],
+    );
+  });
 };
 
 export const refreshSession = async (refreshToken: string) => {
@@ -113,12 +134,14 @@ export const refreshSession = async (refreshToken: string) => {
 
   const sessionId = refreshToken.slice(0, separator);
   const secret = refreshToken.slice(separator + 1);
-  const session = await prisma.session.findUnique({
-    where: { id: sessionId },
-    include: {
-      user: { select: { id: true, email: true, displayName: true, createdAt: true } },
-    },
-  });
+  const {
+    rows: [session],
+  } = await query<SessionRow>(
+    `SELECT s."id", s."userId", s."refreshTokenHash", s."expiresAt", s."revokedAt",
+            u."email", u."displayName", u."createdAt"
+     FROM "Session" s JOIN "User" u ON u."id" = s."userId" WHERE s."id" = $1`,
+    [sessionId],
+  );
   if (
     !session ||
     session.revokedAt ||
@@ -129,31 +152,33 @@ export const refreshSession = async (refreshToken: string) => {
   }
 
   const nextSecret = createRefreshSecret();
-  const rotated = await prisma.session.updateMany({
-    where: {
-      id: session.id,
-      refreshTokenHash: session.refreshTokenHash,
-      revokedAt: null,
-      expiresAt: { gt: new Date() },
-    },
-    data: { refreshTokenHash: hashToken(nextSecret), expiresAt: refreshExpiry() },
-  });
-  if (rotated.count !== 1) {
+  const rotated = await query(
+    `UPDATE "Session" SET "refreshTokenHash" = $1, "expiresAt" = $2
+     WHERE "id" = $3 AND "refreshTokenHash" = $4 AND "revokedAt" IS NULL AND "expiresAt" > CURRENT_TIMESTAMP
+     RETURNING "id"`,
+    [hashToken(nextSecret), refreshExpiry(), session.id, session.refreshTokenHash],
+  );
+  if (rotated.rowCount !== 1) {
     throw new AppError(401, "Refresh token has already been used", "INVALID_REFRESH_TOKEN");
   }
 
   return {
-    user: publicUser(session.user),
+    user: publicUser({
+      id: session.userId,
+      email: session.email,
+      displayName: session.displayName,
+      createdAt: session.createdAt,
+    }),
     accessToken: makeAccessToken(session.userId, session.id),
     refreshToken: encodeRefreshCookie(session.id, nextSecret),
   };
 };
 
 export const revokeSession = async (sessionId: string, userId: string): Promise<void> => {
-  await prisma.session.updateMany({
-    where: { id: sessionId, userId, revokedAt: null },
-    data: { revokedAt: new Date() },
-  });
+  await query(
+    `UPDATE "Session" SET "revokedAt" = CURRENT_TIMESTAMP WHERE "id" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
+    [sessionId, userId],
+  );
 };
 
 export const revokeByRefreshToken = async (refreshToken: string | undefined): Promise<void> => {
@@ -162,10 +187,14 @@ export const revokeByRefreshToken = async (refreshToken: string | undefined): Pr
   if (separator <= 0) return;
   const sessionId = refreshToken.slice(0, separator);
   const secret = refreshToken.slice(separator + 1);
-  const session = await prisma.session.findUnique({
-    where: { id: sessionId },
-    select: { userId: true, refreshTokenHash: true, expiresAt: true, revokedAt: true },
-  });
+  const {
+    rows: [session],
+  } = await query<
+    Pick<SessionRow, "userId" | "refreshTokenHash" | "expiresAt" | "revokedAt"> & QueryResultRow
+  >(
+    `SELECT "userId", "refreshTokenHash", "expiresAt", "revokedAt" FROM "Session" WHERE "id" = $1`,
+    [sessionId],
+  );
   if (
     !session ||
     session.revokedAt ||
@@ -175,27 +204,18 @@ export const revokeByRefreshToken = async (refreshToken: string | undefined): Pr
     return;
   }
 
-  await prisma.session.updateMany({
-    where: {
-      id: sessionId,
-      userId: session.userId,
-      refreshTokenHash: session.refreshTokenHash,
-      revokedAt: null,
-      expiresAt: { gt: new Date() },
-    },
-    data: { revokedAt: new Date() },
-  });
+  await query(
+    `UPDATE "Session" SET "revokedAt" = CURRENT_TIMESTAMP WHERE "id" = $1 AND "userId" = $2 AND "refreshTokenHash" = $3 AND "revokedAt" IS NULL AND "expiresAt" > CURRENT_TIMESTAMP`,
+    [sessionId, session.userId, session.refreshTokenHash],
+  );
 };
 
 export const createPasswordResetToken = async (userId: string) => {
   const token = randomBytes(32).toString("base64url");
-  await prisma.passwordResetToken.create({
-    data: {
-      userId,
-      tokenHash: hashToken(token),
-      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-    },
-  });
+  await query(
+    `INSERT INTO "PasswordResetToken" ("id", "userId", "tokenHash", "expiresAt") VALUES ($1, $2, $3, $4)`,
+    [randomUUID(), userId, hashToken(token), new Date(Date.now() + 60 * 60 * 1000)],
+  );
   return token;
 };
 
@@ -204,17 +224,19 @@ export const requestPasswordReset = async (email: string): Promise<void> => {
     throw new AppError(503, "Password recovery email is not configured", "EMAIL_NOT_CONFIGURED");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email: email.toLowerCase() },
-    select: { id: true, email: true },
-  });
+  const {
+    rows: [user],
+  } = await query<Pick<UserRow, "id" | "email"> & QueryResultRow>(
+    `SELECT "id", "email" FROM "User" WHERE "email" = $1`,
+    [email.toLowerCase()],
+  );
   if (!user) return;
 
   const token = await createPasswordResetToken(user.id);
   try {
     await sendPasswordResetEmail(user.email, token);
   } catch (error) {
-    await prisma.passwordResetToken.deleteMany({ where: { tokenHash: hashToken(token) } });
+    await query(`DELETE FROM "PasswordResetToken" WHERE "tokenHash" = $1`, [hashToken(token)]);
     if (error instanceof AppError) throw error;
     throw new AppError(503, "Password recovery email could not be sent", "EMAIL_DELIVERY_FAILED");
   }
@@ -222,43 +244,39 @@ export const requestPasswordReset = async (email: string): Promise<void> => {
 
 export const resetPassword = async (token: string, password: string): Promise<void> => {
   const tokenHash = hashToken(token);
-  const passwordResetToken = await prisma.passwordResetToken.findUnique({
-    where: { tokenHash },
-    select: { id: true, userId: true, expiresAt: true, usedAt: true },
-  });
+  const {
+    rows: [passwordResetToken],
+  } = await query<
+    { id: string; userId: string; expiresAt: Date; usedAt: Date | null } & QueryResultRow
+  >(
+    `SELECT "id", "userId", "expiresAt", "usedAt" FROM "PasswordResetToken" WHERE "tokenHash" = $1`,
+    [tokenHash],
+  );
   const now = new Date();
   if (!passwordResetToken || passwordResetToken.usedAt || passwordResetToken.expiresAt <= now) {
     throw new AppError(400, "Invalid or expired reset link", "INVALID_RESET_TOKEN");
   }
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-  await prisma.$transaction(async (transaction) => {
-    const consumed = await transaction.passwordResetToken.updateMany({
-      where: {
-        id: passwordResetToken.id,
-        usedAt: null,
-        expiresAt: { gt: now },
-      },
-      data: { usedAt: now },
-    });
-    if (consumed.count !== 1) {
+  await withTransaction(async (client) => {
+    const consumed = await client.query(
+      `UPDATE "PasswordResetToken" SET "usedAt" = $1 WHERE "id" = $2 AND "usedAt" IS NULL AND "expiresAt" > $1 RETURNING "userId"`,
+      [now, passwordResetToken.id],
+    );
+    if (consumed.rowCount !== 1) {
       throw new AppError(400, "Invalid or expired reset link", "INVALID_RESET_TOKEN");
     }
-    await transaction.user.update({
-      where: { id: passwordResetToken.userId },
-      data: { passwordHash },
-    });
-    await transaction.session.updateMany({
-      where: { userId: passwordResetToken.userId, revokedAt: null },
-      data: { revokedAt: now },
-    });
-    await transaction.passwordResetToken.updateMany({
-      where: {
-        userId: passwordResetToken.userId,
-        id: { not: passwordResetToken.id },
-        usedAt: null,
-      },
-      data: { usedAt: now },
-    });
+    await client.query(
+      `UPDATE "User" SET "passwordHash" = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = $2`,
+      [passwordHash, passwordResetToken.userId],
+    );
+    await client.query(
+      `UPDATE "Session" SET "revokedAt" = $1 WHERE "userId" = $2 AND "revokedAt" IS NULL`,
+      [now, passwordResetToken.userId],
+    );
+    await client.query(
+      `UPDATE "PasswordResetToken" SET "usedAt" = $1 WHERE "userId" = $2 AND "id" <> $3 AND "usedAt" IS NULL`,
+      [now, passwordResetToken.userId, passwordResetToken.id],
+    );
   });
 };

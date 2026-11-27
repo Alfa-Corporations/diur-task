@@ -618,6 +618,100 @@ a {
   margin: 0;
 }
 
+.attendance-description {
+  margin: 8px 0 0;
+  color: var(--gray-600);
+}
+
+.attendance-counter-card {
+  max-width: 680px;
+  margin: 0 auto;
+  border: 1px solid var(--gray-200);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.attendance-counter-card .card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(24px, 6vw, 48px);
+}
+
+.attendance-counter-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--gray-600);
+  font-weight: 650;
+}
+
+.attendance-counter-label svg {
+  color: var(--petroleum-2);
+}
+
+.attendance-count {
+  margin-top: 16px;
+  color: var(--petroleum);
+  font-size: clamp(88px, 20vw, 144px);
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="dark"] .attendance-count {
+  color: #b7d8d1;
+}
+
+.attendance-count-caption {
+  margin: 8px 0 28px;
+  color: var(--gray-600);
+}
+
+.attendance-counter-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 440px);
+}
+
+.attendance-counter-button {
+  min-height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+.attendance-increase-button {
+  border-color: var(--petroleum);
+  background: var(--petroleum);
+}
+
+.attendance-increase-button:hover,
+.attendance-increase-button:focus-visible {
+  border-color: var(--petroleum-2);
+  background: var(--petroleum-2);
+}
+
+.attendance-reset-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--gray-600);
+  text-decoration: none;
+}
+
+.attendance-reset-button:not(:disabled):hover {
+  color: var(--petroleum-2);
+  text-decoration: underline;
+}
+
 .dashboard-welcome {
   display: flex;
   align-items: flex-end;

@@ -2,7 +2,7 @@ import { Router } from "express";
 import dayjs from "dayjs";
 import { authenticate } from "../../middleware/authenticate.js";
 import { asyncHandler } from "../../shared/async-handler.js";
-import { prisma } from "../../shared/prisma.js";
+import { query } from "../../shared/db.js";
 
 export const dashboardRouter = Router();
 dashboardRouter.use(authenticate);
@@ -26,61 +26,52 @@ dashboardRouter.get(
       notifications,
       weeklyTasks,
     ] = await Promise.all([
-      prisma.task.findMany({
-        where: {
-          userId,
-          completedAt: null,
-          OR: [{ dueAt: null }, { dueAt: { gte: startOfDay } }],
-        },
-        orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
-        take: 8,
-      }),
-      prisma.task.count({
-        where: { userId, completedAt: null, dueAt: { lt: startOfDay } },
-      }),
-      prisma.meeting.findMany({
-        where: { userId, startsAt: { gte: startOfDay, lte: endOfDay } },
-        orderBy: { startsAt: "asc" },
-        take: 6,
-      }),
-      prisma.agreement.findMany({
-        where: { userId, completedAt: null },
-        orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
-        take: 6,
-      }),
-      prisma.calendarEvent.findMany({
-        where: { userId, startsAt: { gte: now.toDate(), lte: endOfWeek } },
-        orderBy: { startsAt: "asc" },
-        take: 6,
-      }),
-      prisma.serviceActivity.findMany({
-        where: { userId, startsAt: { gte: now.toDate(), lte: endOfWeek } },
-        orderBy: { startsAt: "asc" },
-        take: 6,
-      }),
-      prisma.notification.findMany({
-        where: { userId, readAt: null },
-        orderBy: { createdAt: "desc" },
-        take: 6,
-      }),
-      prisma.task.findMany({
-        where: { userId, createdAt: { gte: now.startOf("week").toDate(), lte: endOfWeek } },
-        select: { completedAt: true, createdAt: true },
-      }),
+      query(
+        `SELECT * FROM "Task" WHERE "userId" = $1 AND "completedAt" IS NULL AND ("dueAt" IS NULL OR "dueAt" >= $2) ORDER BY "dueAt" ASC NULLS FIRST, "createdAt" DESC LIMIT 8`,
+        [userId, startOfDay],
+      ),
+      query(
+        `SELECT COUNT(*)::int AS "count" FROM "Task" WHERE "userId" = $1 AND "completedAt" IS NULL AND "dueAt" < $2`,
+        [userId, startOfDay],
+      ),
+      query(
+        `SELECT * FROM "Meeting" WHERE "userId" = $1 AND "startsAt" >= $2 AND "startsAt" <= $3 ORDER BY "startsAt" ASC LIMIT 6`,
+        [userId, startOfDay, endOfDay],
+      ),
+      query(
+        `SELECT * FROM "Agreement" WHERE "userId" = $1 AND "completedAt" IS NULL ORDER BY "dueAt" ASC NULLS FIRST, "createdAt" DESC LIMIT 6`,
+        [userId],
+      ),
+      query(
+        `SELECT * FROM "CalendarEvent" WHERE "userId" = $1 AND "startsAt" >= $2 AND "startsAt" <= $3 ORDER BY "startsAt" ASC LIMIT 6`,
+        [userId, now.toDate(), endOfWeek],
+      ),
+      query(
+        `SELECT * FROM "ServiceActivity" WHERE "userId" = $1 AND "startsAt" >= $2 AND "startsAt" <= $3 ORDER BY "startsAt" ASC LIMIT 6`,
+        [userId, now.toDate(), endOfWeek],
+      ),
+      query(
+        `SELECT * FROM "Notification" WHERE "userId" = $1 AND "readAt" IS NULL ORDER BY "createdAt" DESC LIMIT 6`,
+        [userId],
+      ),
+      query(
+        `SELECT "completedAt", "createdAt" FROM "Task" WHERE "userId" = $1 AND "createdAt" >= $2 AND "createdAt" <= $3`,
+        [userId, now.startOf("week").toDate(), endOfWeek],
+      ),
     ]);
 
-    const completedCount = weeklyTasks.filter((task) => task.completedAt).length;
+    const completedCount = weeklyTasks.rows.filter((task) => task.completedAt).length;
     response.json({
       data: {
-        pendingTasks,
-        overdueTasks,
-        meetings,
-        agreements,
-        events,
-        activities,
-        notifications,
+        pendingTasks: pendingTasks.rows,
+        overdueTasks: overdueTasks.rows[0]!.count,
+        meetings: meetings.rows,
+        agreements: agreements.rows,
+        events: events.rows,
+        activities: activities.rows,
+        notifications: notifications.rows,
         weekly: {
-          created: weeklyTasks.length,
+          created: weeklyTasks.rows.length,
           completed: completedCount,
         },
       },

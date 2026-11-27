@@ -9,7 +9,7 @@ DIUR TASK es una aplicación privada de organización personal para ayudar a org
 El repositorio contiene dos aplicaciones desplegables por separado:
 
 - [`front/`](./front/): React, TypeScript y Vite. Se publica manualmente en Firebase Hosting. La URL de la API se configura con `VITE_API_URL`.
-- [`backend/`](./backend/): API REST Express + TypeScript + Prisma. Se ejecuta en Ubuntu con el gestor de procesos que elijas (por ejemplo PM2) y se conecta a PostgreSQL.
+- [`backend/`](./backend/): API REST Express + TypeScript + `pg`. Se ejecuta en Ubuntu con el gestor de procesos que elijas (por ejemplo PM2) y se conecta a PostgreSQL.
 - [`docker-compose.yml`](./docker-compose.yml): alternativa opcional para desarrollo local; Docker no es requisito para compilar ni para ejecutar el backend en Ubuntu.
 
 El frontend nunca recibe credenciales de base de datos ni tokens permanentes. La API autentica con cookies HttpOnly y restringe las consultas privadas al usuario extraído de la sesión. Configure dominios propios relacionados (por ejemplo, `app.ejemplo.com` y `api.ejemplo.com`) para que las cookies de sesión funcionen de forma fiable entre Firebase y la API.
@@ -23,17 +23,17 @@ Consulte [`ROADMAP.md`](./ROADMAP.md) para el diseño, los módulos, las convenc
 
 ## Base de datos y desarrollo
 
-Prisma es el ORM del backend: genera el cliente tipado para consultar PostgreSQL y administra las migraciones versionadas de [`backend/prisma/`](./backend/prisma/). Prisma no crea ni ejecuta por sí solo un servidor PostgreSQL. No hace falta tener una base local si todavía no vas a probar las rutas que acceden a datos.
+El backend consulta PostgreSQL directamente con `pg`. Las migraciones SQL versionadas están en [`backend/migrations/`](./backend/migrations/). No hace falta tener una base local si todavía no vas a probar las rutas que acceden a datos.
 
 Cuando tengas disponible una base de datos:
 
-1. Copia `backend/.env.example` a `backend/.env`, configura `DATABASE_URL` con la conexión real y establece secretos aleatorios en `JWT_ACCESS_SECRET` y `JWT_REFRESH_SECRET` (mínimo 32 caracteres cada uno).
-2. Desde `backend/`, ejecuta `npm ci`, `npm run db:migrate:deploy` y `npm run dev`.
-3. Copia `front/.env.example` a `front/.env.local`, establece `VITE_API_URL=http://localhost:3000/api/v1` y desde `front/` ejecuta `npm ci` y `npm run dev`.
+1. Copia `backend/.env.example` a `backend/.env` y configura `DB_NAME`, `DB_HOST`, `DB_PASSWORD`, `DB_PORT`, `DB_USER`, `PORT`, `HOST` y un `SECRET_KEY` aleatorio y robusto.
+2. Desde `backend/`, ejecuta `npm ci`, `npm run db:migrate:dev` y `npm run dev`. Para despliegues con migraciones ya construidas, usa `npm run db:migrate:deploy`.
+3. En `front/.env.local`, establece `VITE_API_URL=http://localhost:8003/api/v1`; desde `front/`, ejecuta `npm ci` y `npm run dev`.
 
 El servidor de PostgreSQL puede ser local, remoto o administrado por un proveedor. Docker Compose es solo una alternativa si quieres levantar servicios localmente; no se ha creado una base de datos ni es necesario instalar Docker para seguir.
 
-El frontend de Vite estará en `http://localhost:5173`; la API en `http://localhost:3000`. `CORS_ORIGINS` debe incluir el origen exacto del frontend.
+El frontend de Vite estará en `http://localhost:5173`; la API en `http://localhost:8003`. `HOST` configura el origen adicional permitido por CORS; también se admite el origen local de Vite.
 
 ## Ejecución en tus servidores
 
@@ -45,7 +45,58 @@ La recuperación de contraseña envía un enlace por SMTP. Configura `SMTP_HOST`
 
 ## Interfaz principal
 
-El frontend incluye el shell profesional de DIUR TASK: navegación lateral expandible, navegación móvil mediante drawer, búsqueda, temas claro/oscuro/automático, centro de notificaciones, menú de perfil y dashboard conectado a datos privados. Las secciones avanzadas conservan una ruta funcional y un estado preparado hasta que sean implementadas en una fase autorizada.
+La aplicación tiene navegación lateral expandible (en móvil, menú desplegable), búsqueda de secciones, temas claro/oscuro/automático, estado de conexión y sincronización, centro de notificaciones y menú de cuenta.
+
+## Manual de uso
+
+### Acceso a la aplicación
+
+1. Abre la dirección web que te proporcionó quien administra la aplicación.
+2. Si aún no tienes cuenta, selecciona **Regístrate** y crea una con tu correo y una contraseña de al menos 12 caracteres.
+3. En los siguientes ingresos, usa **Iniciar sesión**. Si olvidaste tu contraseña, selecciona **¿Olvidaste tu contraseña?**; la recuperación requiere que el servidor tenga el correo saliente configurado.
+4. Para salir, abre el menú de tu perfil en la parte superior y selecciona **Cerrar sesión**.
+
+Las secciones privadas requieren iniciar sesión. Tus registros pertenecen a tu cuenta.
+
+### Navegación y controles generales
+
+- Usa el menú lateral para abrir una sección. En escritorio puedes contraerlo con la flecha.
+- Escribe en **Buscar en DIUR TASK** para encontrar y abrir una sección por su nombre.
+- Cambia entre tema claro, oscuro o automático desde los controles de la parte superior.
+- El indicador superior muestra el estado de conexión y sincronización. En el teléfono, abre el menú con el botón de navegación.
+- En las pantallas de listas, usa el campo de búsqueda local para filtrar los registros. **Agregar/Nuevo** crea un registro; **Editar** abre sus datos y el botón de papelera solicita confirmación antes de eliminarlo. Pulsa **Guardar** para confirmar cambios o **Cancelar** para salir sin guardarlos.
+
+### Inicio y organización del día
+
+- **Inicio** muestra tareas pendientes, vencidas, reuniones de hoy, acuerdos activos y eventos próximos. Selecciona una tarjeta o **Ver todas** para ir a la sección correspondiente. El botón de marca en una tarea la completa.
+- **Mi día**, **Pendientes** y **Tareas** abren la gestión de tareas. Desde **Tareas** puedes cambiar entre lista y tablero y filtrar tareas pendientes, vencidas o completadas. Al crear una tarea puedes indicar título, descripción, fecha, prioridad y categoría; también puedes vincularla a una reunión o acuerdo.
+- **Calendario** permite cambiar entre vistas de mes, semana y día, avanzar o retroceder en el calendario y filtrar por categoría. Usa **Nuevo evento** para agregar un evento, su fecha y, si corresponde, descripción, repetición o recordatorio. Selecciona un evento existente para editarlo o eliminarlo.
+
+### Servicio y reuniones
+
+- **Reuniones** permite crear, buscar, editar y eliminar reuniones, con fecha, duración, estado, ubicación, descripción y participantes.
+- **Asistencia** es un contador temporal para llevar la cuenta durante una reunión: **Sumar 1** incrementa el total, **Disminuir 1** lo reduce (sin bajar de cero) y **Reiniciar contador** vuelve a cero. El conteo no se guarda; al salir o actualizar la página empieza nuevamente en cero.
+- **Acuerdos** permite registrar compromisos, responsable, fecha límite, observaciones y reunión relacionada. Al editar, puedes marcar un acuerdo como completado.
+- **Actividades** sirve para registrar actividades de servicio, tipo, fecha, ubicación, responsable, materiales y estado.
+- **Actas** actualmente abre la misma vista de reuniones; no ofrece una pantalla independiente de actas.
+- **Comunicaciones** tiene dos pestañas: **Borradores** para crear y organizar mensajes personales y **Plantillas** para crear plantillas reutilizables. Pulsa **Usar** en una plantilla para iniciar un borrador con su contenido. Los mensajes se guardan como borradores o estados personales: la aplicación no los envía.
+
+### Vida personal y herramientas
+
+- **Familia** y **Trabajo** permiten organizar eventos en el calendario filtrados por esa categoría.
+- **Metas** permite crear, buscar, editar y eliminar objetivos personales, con categoría, valor objetivo y fecha. El registro de avances aún no tiene una acción disponible en la interfaz.
+- **Hábitos** permite crear, buscar, editar y eliminar hábitos, con descripción, frecuencia y objetivo diario. El registro de cumplimientos aún no tiene una acción disponible en la interfaz.
+- **Diario** permite guardar entradas personales y etiquetas; **Escrituras** permite registrar referencias, notas y reflexiones; **Biblioteca** permite organizar recursos, enlaces y favoritos. Usa la búsqueda de cada sección para encontrar registros.
+- **Informes** resume el progreso de tareas, acuerdos, reuniones, actividades, metas y hábitos. Puedes imprimir el informe o descargar datos en CSV o JSON; en **Tipos de información**, separa con comas los tipos que quieras exportar (`tasks`, `meetings`, `agreements`, `activities`, `goals`, `habits`).
+- **Asistente** permite preparar una solicitud de IA y requiere marcar la casilla de autorización antes de revisarla. No compartas información sensible. La conexión con un proveedor no está implementada por defecto, por lo que la solicitud puede indicar que el servicio no está configurado o disponible.
+
+### Cuenta, preferencias y sincronización
+
+- En **Perfil**, actualiza tu nombre, cambia la contraseña y revisa las sesiones activas. Puedes cerrar otras sesiones desde esa lista.
+- **Configuración** permite activar o desactivar preferencias de notificación y solicitar una sincronización manual cuando hay conexión.
+- **Sincronización** conserva actualmente una pantalla informativa; para ver el estado y usar la sincronización manual, abre **Configuración**.
+- Algunas operaciones compatibles pueden guardarse localmente si se pierde la conexión y quedar pendientes. Cuando vuelva la conexión, revisa el indicador y usa **Sincronizar ahora** si hace falta. La sincronización no aplica todavía todas las modificaciones offline a los registros remotos; no la uses como sustituto de una copia de seguridad.
+- En **Perfil**, la opción **Limpiar datos locales de esta cuenta** elimina los datos locales de este dispositivo. Si hay cambios pendientes, primero sincronízalos o confirma que aceptas perderlos.
 
 ## Comprobaciones
 
@@ -92,7 +143,7 @@ Docker Compose es opcional y no ha sido iniciado ni desplegado por el asistente.
 
 Estado implementado:
 
-- Backend Express/Prisma con autenticación, sesiones, mensajes, preferencias, informes y sincronización registrada.
+- Backend Express/pg con autenticación, sesiones, mensajes, preferencias, informes y sincronización registrada.
 - Frontend React/Vite con navegación, PWA, Dexie, comunicaciones, informes, exportación y asistente IA preparado.
 - Exportación CSV/JSON y impresión/PDF mediante el navegador.
 - Docker Compose preparado pero no ejecutado porque Docker no está instalado en el entorno actual.

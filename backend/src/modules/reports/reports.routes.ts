@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { authenticate } from "../../middleware/authenticate.js";
 import { asyncHandler } from "../../shared/async-handler.js";
-import { prisma } from "../../shared/prisma.js";
+import { query as dbQuery } from "../../shared/db.js";
 
 export const reportsRouter = Router();
 reportsRouter.use(authenticate);
@@ -14,52 +14,69 @@ reportsRouter.get(
       .object({ from: z.string().datetime().optional(), to: z.string().datetime().optional() })
       .parse(request.query);
     const userId = request.auth!.userId;
-    const range =
+    const values: unknown[] = [userId];
+    const conditions =
       query.from || query.to
-        ? {
-            createdAt: {
-              ...(query.from ? { gte: new Date(query.from) } : {}),
-              ...(query.to ? { lte: new Date(query.to) } : {}),
-            },
-          }
-        : {};
+        ? (() => {
+            const clauses = [`"userId" = $1`];
+            if (query.from) {
+              values.push(new Date(query.from));
+              clauses.push(`"createdAt" >= $${values.length}`);
+            }
+            if (query.to) {
+              values.push(new Date(query.to));
+              clauses.push(`"createdAt" <= $${values.length}`);
+            }
+            return clauses.join(" AND ");
+          })()
+        : `"userId" = $1`;
 
     const [tasks, meetings, agreements, activities, goals, habits] = await Promise.all([
-      prisma.task.findMany({ where: { userId, ...range } }),
-      prisma.meeting.findMany({ where: { userId, ...range } }),
-      prisma.agreement.findMany({ where: { userId, ...range } }),
-      prisma.serviceActivity.findMany({ where: { userId, ...range } }),
-      prisma.personalGoal.findMany({ where: { userId, deletedAt: null } }),
-      prisma.habit.findMany({ where: { userId, deletedAt: null }, include: { logs: true } }),
+      dbQuery(`SELECT * FROM "Task" WHERE ${conditions}`, values),
+      dbQuery(`SELECT * FROM "Meeting" WHERE ${conditions}`, values),
+      dbQuery(`SELECT * FROM "Agreement" WHERE ${conditions}`, values),
+      dbQuery(`SELECT * FROM "ServiceActivity" WHERE ${conditions}`, values),
+      dbQuery(`SELECT * FROM "PersonalGoal" WHERE "userId" = $1 AND "deletedAt" IS NULL`, [userId]),
+      dbQuery(
+        `SELECT h.*, COALESCE((SELECT jsonb_agg(to_jsonb(l)) FROM "HabitLog" l WHERE l."habitId" = h."id"), '[]'::jsonb) AS "logs"
+         FROM "Habit" h WHERE h."userId" = $1 AND h."deletedAt" IS NULL`,
+        [userId],
+      ),
     ]);
+    const taskRows = tasks.rows;
+    const meetingRows = meetings.rows;
+    const agreementRows = agreements.rows;
+    const activityRows = activities.rows;
+    const goalRows = goals.rows;
+    const habitRows = habits.rows;
     const now = new Date();
     response.json({
       data: {
         tasks: {
-          completed: tasks.filter((task) => task.completedAt).length,
-          pending: tasks.filter((task) => !task.completedAt).length,
-          overdue: tasks.filter((task) => !task.completedAt && task.dueAt && task.dueAt < now)
+          completed: taskRows.filter((task) => task.completedAt).length,
+          pending: taskRows.filter((task) => !task.completedAt).length,
+          overdue: taskRows.filter((task) => !task.completedAt && task.dueAt && task.dueAt < now)
             .length,
         },
         agreements: {
-          completed: agreements.filter((agreement) => agreement.completedAt).length,
-          pending: agreements.filter((agreement) => !agreement.completedAt).length,
+          completed: agreementRows.filter((agreement) => agreement.completedAt).length,
+          pending: agreementRows.filter((agreement) => !agreement.completedAt).length,
         },
         meetings: {
-          completed: meetings.filter((meeting) => meeting.status === "COMPLETED").length,
-          scheduled: meetings.filter((meeting) => meeting.status === "SCHEDULED").length,
+          completed: meetingRows.filter((meeting) => meeting.status === "COMPLETED").length,
+          scheduled: meetingRows.filter((meeting) => meeting.status === "SCHEDULED").length,
         },
         activities: {
-          scheduled: activities.filter((activity) => activity.status !== "CANCELLED").length,
-          completed: activities.filter((activity) => activity.status === "COMPLETED").length,
+          scheduled: activityRows.filter((activity) => activity.status !== "CANCELLED").length,
+          completed: activityRows.filter((activity) => activity.status === "COMPLETED").length,
         },
         goals: {
-          completed: goals.filter((goal) => goal.completedAt).length,
-          inProgress: goals.filter((goal) => !goal.completedAt).length,
+          completed: goalRows.filter((goal) => goal.completedAt).length,
+          inProgress: goalRows.filter((goal) => !goal.completedAt).length,
         },
         habits: {
-          active: habits.filter((habit) => habit.active).length,
-          completions: habits.reduce((total, habit) => total + habit.logs.length, 0),
+          active: habitRows.filter((habit) => habit.active).length,
+          completions: habitRows.reduce((total, habit) => total + habit.logs.length, 0),
         },
       },
     });
@@ -75,20 +92,34 @@ reportsRouter.get(
     const userId = request.auth!.userId;
     const types = new Set((query.types ?? "tasks").split(",").map((value) => value.trim()));
     const result: Record<string, unknown[]> = {};
-    if (types.has("tasks")) result.tasks = await prisma.task.findMany({ where: { userId } });
+    if (types.has("tasks"))
+      result.tasks = (await dbQuery(`SELECT * FROM "Task" WHERE "userId" = $1`, [userId])).rows;
     if (types.has("meetings"))
-      result.meetings = await prisma.meeting.findMany({ where: { userId } });
+      result.meetings = (
+        await dbQuery(`SELECT * FROM "Meeting" WHERE "userId" = $1`, [userId])
+      ).rows;
     if (types.has("agreements"))
-      result.agreements = await prisma.agreement.findMany({ where: { userId } });
+      result.agreements = (
+        await dbQuery(`SELECT * FROM "Agreement" WHERE "userId" = $1`, [userId])
+      ).rows;
     if (types.has("activities"))
-      result.activities = await prisma.serviceActivity.findMany({ where: { userId } });
+      result.activities = (
+        await dbQuery(`SELECT * FROM "ServiceActivity" WHERE "userId" = $1`, [userId])
+      ).rows;
     if (types.has("goals"))
-      result.goals = await prisma.personalGoal.findMany({ where: { userId, deletedAt: null } });
+      result.goals = (
+        await dbQuery(`SELECT * FROM "PersonalGoal" WHERE "userId" = $1 AND "deletedAt" IS NULL`, [
+          userId,
+        ])
+      ).rows;
     if (types.has("habits"))
-      result.habits = await prisma.habit.findMany({
-        where: { userId, deletedAt: null },
-        include: { logs: true },
-      });
+      result.habits = (
+        await dbQuery(
+          `SELECT h.*, COALESCE((SELECT jsonb_agg(to_jsonb(l)) FROM "HabitLog" l WHERE l."habitId" = h."id"), '[]'::jsonb) AS "logs"
+           FROM "Habit" h WHERE h."userId" = $1 AND h."deletedAt" IS NULL`,
+          [userId],
+        )
+      ).rows;
 
     if (query.format === "json") {
       response.setHeader("Content-Disposition", 'attachment; filename="diur-task-export.json"');

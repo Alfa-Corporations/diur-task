@@ -3,7 +3,7 @@ import { z } from "zod";
 import { authenticate } from "../../middleware/authenticate.js";
 import { asyncHandler } from "../../shared/async-handler.js";
 import { AppError } from "../../shared/errors.js";
-import { prisma } from "../../shared/prisma.js";
+import { deleteRows, insertRow, query, updateRow } from "../../shared/db.js";
 
 export const activityRouter = Router();
 activityRouter.use(authenticate);
@@ -25,10 +25,10 @@ const activitySchema = z
 activityRouter.get(
   "/",
   asyncHandler(async (request, response) => {
-    const activities = await prisma.serviceActivity.findMany({
-      where: { userId: request.auth!.userId },
-      orderBy: { startsAt: "asc" },
-    });
+    const { rows: activities } = await query(
+      `SELECT * FROM "ServiceActivity" WHERE "userId" = $1 ORDER BY "startsAt" ASC`,
+      [request.auth!.userId],
+    );
     response.json({ data: { activities } });
   }),
 );
@@ -37,19 +37,17 @@ activityRouter.post(
   "/",
   asyncHandler(async (request, response) => {
     const input = activitySchema.parse(request.body);
-    const activity = await prisma.serviceActivity.create({
-      data: {
-        userId: request.auth!.userId,
-        title: input.title,
-        description: input.description,
-        kind: input.kind,
-        location: input.location,
-        responsible: input.responsible,
-        materials: input.materials ?? [],
-        startsAt: new Date(input.startsAt),
-        endsAt: input.endsAt ? new Date(input.endsAt) : null,
-        status: input.status ?? "PLANNED",
-      },
+    const activity = await insertRow("ServiceActivity", {
+      userId: request.auth!.userId,
+      title: input.title,
+      description: input.description,
+      kind: input.kind,
+      location: input.location,
+      responsible: input.responsible,
+      materials: input.materials ?? [],
+      startsAt: new Date(input.startsAt),
+      endsAt: input.endsAt ? new Date(input.endsAt) : null,
+      status: input.status ?? "PLANNED",
     });
     response.status(201).json({ data: { activity } });
   }),
@@ -63,19 +61,17 @@ activityRouter.patch(
       .partial()
       .refine((value) => Object.keys(value).length > 0)
       .parse(request.body);
-    const updated = await prisma.serviceActivity.updateMany({
-      where: { id, userId: request.auth!.userId },
-      data: {
+    const activity = await updateRow(
+      "ServiceActivity",
+      {
         ...input,
         startsAt: input.startsAt ? new Date(input.startsAt) : undefined,
         endsAt:
           input.endsAt === undefined ? undefined : input.endsAt ? new Date(input.endsAt) : null,
       },
-    });
-    if (updated.count !== 1) throw new AppError(404, "Activity not found", "ACTIVITY_NOT_FOUND");
-    const activity = await prisma.serviceActivity.findFirst({
-      where: { id, userId: request.auth!.userId },
-    });
+      { id, userId: request.auth!.userId },
+    );
+    if (!activity) throw new AppError(404, "Activity not found", "ACTIVITY_NOT_FOUND");
     response.json({ data: { activity } });
   }),
 );
@@ -84,10 +80,8 @@ activityRouter.delete(
   "/:id",
   asyncHandler(async (request, response) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
-    const deleted = await prisma.serviceActivity.deleteMany({
-      where: { id, userId: request.auth!.userId },
-    });
-    if (deleted.count !== 1) throw new AppError(404, "Activity not found", "ACTIVITY_NOT_FOUND");
+    const deleted = await deleteRows("ServiceActivity", { id, userId: request.auth!.userId });
+    if (deleted !== 1) throw new AppError(404, "Activity not found", "ACTIVITY_NOT_FOUND");
     response.status(204).end();
   }),
 );

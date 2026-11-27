@@ -1,10 +1,8 @@
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
-ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
 COPY package*.json ./
 RUN npm ci
-COPY prisma ./prisma
-COPY prisma.config.ts ./
+COPY migrations ./migrations
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
@@ -14,9 +12,9 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
-COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/migrations ./migrations
 USER node
-EXPOSE 3000
+EXPOSE 8003
 CMD ["node", "dist/server.js"]
 

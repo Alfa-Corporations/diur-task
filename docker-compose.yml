@@ -3,15 +3,15 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: diur_task
-      POSTGRES_USER: diur
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-diur_local_dev}
+      POSTGRES_DB: ${DB_NAME:-diur_system}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-1811}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U diur -d diur_task"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-diur_system}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,9 +23,9 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://diur:${POSTGRES_PASSWORD:-diur_local_dev}@db:5432/diur_task?schema=public
+      DB_HOST: db
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${PORT:-8003}:8003"
     depends_on:
       db:
         condition: service_healthy
@@ -40,7 +40,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://diur:${POSTGRES_PASSWORD:-diur_local_dev}@db:5432/diur_task?schema=public
+      DB_HOST: db
     command: ["npm", "run", "db:migrate:deploy"]
     depends_on:
       db:

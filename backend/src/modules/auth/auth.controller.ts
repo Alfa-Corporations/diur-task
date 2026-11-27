@@ -3,7 +3,7 @@ import { z } from "zod";
 import { env } from "../../config/env.js";
 import { AppError } from "../../shared/errors.js";
 import { asyncHandler } from "../../shared/async-handler.js";
-import { prisma } from "../../shared/prisma.js";
+import { query } from "../../shared/db.js";
 import { credentialsSchema, emailSchema, resetPasswordSchema } from "./auth.schemas.js";
 import {
   changePassword,
@@ -84,10 +84,11 @@ export const logoutController: RequestHandler = asyncHandler(async (request, res
 });
 
 export const meController: RequestHandler = asyncHandler(async (request, response) => {
-  const user = await prisma.user.findUnique({
-    where: { id: request.auth!.userId },
-    select: { id: true, email: true, displayName: true, createdAt: true },
-  });
+  const {
+    rows: [user],
+  } = await query(`SELECT "id", "email", "displayName", "createdAt" FROM "User" WHERE "id" = $1`, [
+    request.auth!.userId,
+  ]);
   if (!user) throw new AppError(401, "Session user no longer exists", "UNAUTHENTICATED");
   response.json({ data: { user } });
 });

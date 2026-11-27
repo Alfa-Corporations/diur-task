@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { authenticate } from "../../middleware/authenticate.js";
 import { asyncHandler } from "../../shared/async-handler.js";
-import { prisma } from "../../shared/prisma.js";
+import { query } from "../../shared/db.js";
+import { randomUUID } from "node:crypto";
 
 export const notificationRouter = Router();
 notificationRouter.use(authenticate);
@@ -10,11 +11,13 @@ notificationRouter.use(authenticate);
 notificationRouter.get(
   "/preferences",
   asyncHandler(async (request, response) => {
-    const preferences = await prisma.notificationPreference.upsert({
-      where: { userId: request.auth!.userId },
-      create: { userId: request.auth!.userId },
-      update: {},
-    });
+    const {
+      rows: [preferences],
+    } = await query(
+      `INSERT INTO "NotificationPreference" ("id", "userId", "updatedAt") VALUES ($1, $2, CURRENT_TIMESTAMP)
+       ON CONFLICT ("userId") DO UPDATE SET "userId" = EXCLUDED."userId" RETURNING *`,
+      [randomUUID(), request.auth!.userId],
+    );
     response.json({ data: { preferences } });
   }),
 );
@@ -35,11 +38,24 @@ notificationRouter.patch(
       })
       .strict()
       .parse(request.body);
-    const preferences = await prisma.notificationPreference.upsert({
-      where: { userId: request.auth!.userId },
-      create: { userId: request.auth!.userId, ...input },
-      update: input,
-    });
+    const fields = Object.entries(input);
+    const values: unknown[] = [
+      randomUUID(),
+      request.auth!.userId,
+      ...fields.map(([, value]) => value),
+    ];
+    const columns = fields.map(([column]) => `"${column}"`).join(", ");
+    const placeholders = fields.map((_, index) => `$${index + 3}`).join(", ");
+    const updates = fields.map(([column]) => `"${column}" = EXCLUDED."${column}"`);
+    updates.push(`"updatedAt" = CURRENT_TIMESTAMP`);
+    const {
+      rows: [preferences],
+    } = await query(
+      `INSERT INTO "NotificationPreference" ("id", "userId"${columns ? `, ${columns}` : ""}, "updatedAt")
+       VALUES ($1, $2${placeholders ? `, ${placeholders}` : ""}, CURRENT_TIMESTAMP)
+       ON CONFLICT ("userId") DO UPDATE SET ${updates.join(", ")} RETURNING *`,
+      values,
+    );
     response.json({ data: { preferences } });
   }),
 );
