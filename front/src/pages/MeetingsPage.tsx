@@ -21,9 +21,11 @@ const schema = z.object({
 
 type Input = z.infer<typeof schema>;
 
+/** Renderiza la página Meetings. */
 export function MeetingsPage() {
   const [deleting, setDeleting] = useState<MeetingRecord | null>(null);
   const queryClient = useQueryClient();
+  /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
   const query = useQuery({ queryKey: ["meetings"], queryFn: serviceApi.meetings.list });
   const removeMutation = useMutation({
     mutationFn: (id: string) => serviceApi.meetings.remove(id),
@@ -92,6 +94,7 @@ export function MeetingsPage() {
   );
 }
 
+/** Renderiza el componente MeetingForm. */
 function MeetingForm({ meeting, close }: { meeting: MeetingRecord | null; close: () => void }) {
   const queryClient = useQueryClient();
   const form = useForm<Input>({

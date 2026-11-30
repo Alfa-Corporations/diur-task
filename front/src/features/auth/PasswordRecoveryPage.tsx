@@ -12,6 +12,7 @@ const emailSchema = z.object({ email: z.string().trim().email("Ingresa un correo
 const resetSchema = z.object({
   password: z.string().min(12, "Usa al menos 12 caracteres").max(128),
 });
+/** Implementa la operación local denominada recoveryFormSchema. */
 const recoveryFormSchema = (mode: Props["mode"]) =>
   z
     .object({ email: z.string().optional(), password: z.string().optional() })
@@ -30,6 +31,7 @@ const recoveryFormSchema = (mode: Props["mode"]) =>
 type Props = { mode: "request" | "reset" };
 type RecoveryValues = { email?: string; password?: string };
 
+/** Gestiona las vistas de solicitud y restablecimiento de contraseña. */
 export function PasswordRecoveryPage({ mode }: Props) {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
@@ -46,6 +48,7 @@ export function PasswordRecoveryPage({ mode }: Props) {
     onSuccess: () => setComplete(true),
   });
 
+  /** Implementa la operación local denominada onSubmit. */
   const onSubmit = form.handleSubmit((values) => mutation.mutate(values));
   const title = mode === "request" ? "Recupera tu contraseña" : "Elige una contraseña nueva";
   const emailUnavailable =

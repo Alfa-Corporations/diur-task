@@ -153,3 +153,27 @@ Estado implementado:
 
 
 # diur-task
+
+## Guía de desarrollo y documentación del código
+
+La aplicación usa documentación en el código para describir componentes, servicios,
+controladores y operaciones que no resultan evidentes a partir de sus nombres.
+
+- Los componentes React documentan su propósito, estado visual y efectos de uso.
+- Los servicios de API describen qué ruta consume, qué datos recibe y qué devuelve.
+- Los controladores y servicios del backend explican autorización, persistencia y
+  consecuencias sobre sesiones o registros.
+- Las funciones auxiliares indican entradas, restricciones y resultado esperado.
+
+### Archivo documentado como ejemplo completo
+
+[`front/src/pages/AsistentCount.tsx`](./front/src/pages/AsistentCount.tsx) contiene
+la documentación detallada del contador temporal de asistencia:
+
+- `AsistentCount`: monta la pantalla y mantiene el contador en memoria.
+- `increaseCount`: suma una unidad al número actual.
+- `decreaseCount`: resta una unidad sin permitir valores inferiores a cero.
+- `resetCount`: restablece el contador a cero.
+
+Este contador no guarda datos en PostgreSQL, Dexie ni caché del navegador. Su estado
+se pierde al salir de la página o recargarla.

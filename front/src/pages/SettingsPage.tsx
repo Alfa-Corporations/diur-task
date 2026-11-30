@@ -16,6 +16,7 @@ interface NotificationPreferences {
   pushEnabled: boolean;
 }
 
+/** Renderiza la página Settings. */
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState("");
@@ -44,6 +45,7 @@ export function SettingsPage() {
     },
   });
 
+  /** Implementa la operación local denominada toggle. */
   const toggle = (key: keyof NotificationPreferences) => {
     if (!preferences) return;
     setDraft({ ...preferences, [key]: !preferences[key] });

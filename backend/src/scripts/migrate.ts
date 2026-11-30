@@ -4,6 +4,7 @@ import { pool } from "../shared/db.js";
 
 const migrationsDirectory = join(process.cwd(), "migrations");
 
+/** Ejecuta las migraciones de base de datos desde el script de instalación. */
 const migrate = async () => {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "_pg_migrations" (
@@ -26,6 +27,7 @@ const migrate = async () => {
   }
 
   const applied = await pool.query<{ name: string }>(`SELECT "name" FROM "_pg_migrations"`);
+  /** Implementa la operación local denominada appliedNames. */
   const appliedNames = new Set(applied.rows.map((row) => row.name));
   const directories = (await readdir(migrationsDirectory, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())

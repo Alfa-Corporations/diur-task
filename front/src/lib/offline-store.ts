@@ -7,6 +7,7 @@ import {
 
 export type SyncStatus = "connected" | "offline" | "pending" | "syncing" | "synced" | "conflict";
 
+/** Borra en una transacción todos los datos locales almacenados para una cuenta. */
 export async function clearAccountLocalData(userId: string): Promise<void> {
   await offlineDb.transaction(
     "rw",
@@ -20,6 +21,7 @@ export async function clearAccountLocalData(userId: string): Promise<void> {
   );
 }
 
+/** Reemplaza la caché local de entidades y actualiza su metadato de sincronización. */
 export async function cacheEntities(
   userId: string,
   entityType: string,
@@ -53,6 +55,7 @@ export async function cacheEntities(
   });
 }
 
+/** Recupera las entidades vigentes en caché para el usuario y tipo indicados. */
 export async function getCachedEntities<T>(userId: string, entityType: string): Promise<T[]> {
   const entities = await offlineDb.entities
     .where("userId")
@@ -62,6 +65,7 @@ export async function getCachedEntities<T>(userId: string, entityType: string): 
   return entities as T[];
 }
 
+/** Añade una mutación pendiente a la cola local de sincronización. */
 export async function queueLocalMutation(
   userId: string,
   entityType: string,
@@ -87,10 +91,12 @@ export async function queueLocalMutation(
   return operation;
 }
 
+/** Cuenta las operaciones pendientes almacenadas localmente. */
 export async function countPendingOperations(userId: string): Promise<number> {
   return offlineDb.pendingOperations.where("userId").equals(userId).count();
 }
 
+/** Cuenta los conflictos almacenados localmente. */
 export async function countConflicts(userId: string): Promise<number> {
   return offlineDb.conflicts.where("userId").equals(userId).count();
 }

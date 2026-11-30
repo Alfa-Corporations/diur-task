@@ -41,5 +41,6 @@ api.interceptors.response.use(
   },
 );
 
+/** Implementa la operación local denominada isUnauthorized. */
 export const isUnauthorized = (error: unknown): boolean =>
   axios.isAxiosError(error) && error.response?.status === 401;

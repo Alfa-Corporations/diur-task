@@ -21,6 +21,7 @@ import { AIAssistantPage } from "../pages/AIAssistantPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { AsistentCount } from "../pages/AsistentCount";
 
+/** Configura las rutas principales de la aplicación. */
 export function App() {
   return (
     <Routes>
@@ -60,6 +61,7 @@ export function App() {
   );
 }
 
+/** Carga el usuario autenticado y muestra el diseño protegido. */
 function AuthenticatedShell() {
   const userQuery = useQuery({
     queryKey: currentUserQueryKey,

@@ -17,6 +17,7 @@ const habitSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /. */
 habitRouter.get(
   "/",
   asyncHandler(async (request, response) => {
@@ -31,6 +32,7 @@ habitRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /. */
 habitRouter.post(
   "/",
   asyncHandler(async (request, response) => {
@@ -44,6 +46,7 @@ habitRouter.post(
   }),
 );
 
+/** Atiende solicitudes POST en /:id/log. */
 habitRouter.post(
   "/:id/log",
   asyncHandler(async (request, response) => {
@@ -63,6 +66,7 @@ habitRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:id. */
 habitRouter.patch(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -84,6 +88,7 @@ habitRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:id. */
 habitRouter.delete(
   "/:id",
   asyncHandler(async (request, response) => {

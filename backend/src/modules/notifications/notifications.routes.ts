@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 export const notificationRouter = Router();
 notificationRouter.use(authenticate);
 
+/** Atiende solicitudes GET en /preferences. */
 notificationRouter.get(
   "/preferences",
   asyncHandler(async (request, response) => {
@@ -22,6 +23,7 @@ notificationRouter.get(
   }),
 );
 
+/** Atiende solicitudes PATCH en /preferences. */
 notificationRouter.patch(
   "/preferences",
   asyncHandler(async (request, response) => {
@@ -44,8 +46,11 @@ notificationRouter.patch(
       request.auth!.userId,
       ...fields.map(([, value]) => value),
     ];
+    /** Implementa la operación local denominada columns. */
     const columns = fields.map(([column]) => `"${column}"`).join(", ");
+    /** Implementa la operación local denominada placeholders. */
     const placeholders = fields.map((_, index) => `$${index + 3}`).join(", ");
+    /** Implementa la operación local denominada updates. */
     const updates = fields.map(([column]) => `"${column}" = EXCLUDED."${column}"`);
     updates.push(`"updatedAt" = CURRENT_TIMESTAMP`);
     const {

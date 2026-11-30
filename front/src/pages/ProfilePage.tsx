@@ -26,6 +26,7 @@ interface Session {
   current: boolean;
 }
 
+/** Renderiza la página Profile. */
 export function ProfilePage() {
   const queryClient = useQueryClient();
   const [success, setSuccess] = useState("");
@@ -37,10 +38,12 @@ export function ProfilePage() {
     queryFn: async () =>
       (await api.get<{ data: { sessions: Session[] } }>("/profile/sessions")).data.data.sessions,
   });
+  /** Renderiza el componente profileForm. */
   const profileForm = useForm<{ displayName: string }>({
     resolver: zodResolver(profileSchema),
     defaultValues: { displayName: "" },
   });
+  /** Renderiza el componente passwordForm. */
   const passwordForm = useForm<{ currentPassword: string; newPassword: string }>({
     resolver: zodResolver(passwordSchema),
     defaultValues: { currentPassword: "", newPassword: "" },
@@ -77,6 +80,7 @@ export function ProfilePage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["profile", "sessions"] }),
   });
 
+  /** Implementa la operación local denominada renderError. */
   const renderError = (error: unknown) =>
     error instanceof Error ? error.message : "No se pudo completar la solicitud.";
 

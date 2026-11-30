@@ -2,8 +2,52 @@ import { useState } from "react";
 import { Button, Card } from "react-bootstrap";
 import { Minus, Plus, RotateCcw, UsersRound } from "lucide-react";
 
+/**
+ * Muestra un contador temporal de asistentes para reuniones.
+ *
+ * El valor vive exclusivamente en el estado de React y comienza en cero
+ * cuando se monta la página. No se guarda en IndexedDB, ni se envía al
+ * backend, ni persiste al actualizar o abandonar la vista.
+ *
+ * @returns Pantalla React con controles para aumentar, disminuir y reiniciar
+ * el número de personas presentes.
+ */
 export function AsistentCount() {
   const [count, setCount] = useState(0);
+
+  /**
+   * Incrementa la asistencia en una persona.
+   *
+   * Usa el valor actualizado por el render anterior para evitar perder cambios
+   * si varias pulsaciones ocurren antes de que React termine de pintar.
+   *
+   * @returns void
+   */
+  const increaseCount = () => {
+    setCount((current) => current + 1);
+  };
+
+  /**
+   * Disminuye la asistencia en una persona sin permitir valores negativos.
+   *
+   * La operación se deshabilita visualmente cuando el contador ya está en cero.
+   *
+   * @returns void
+   */
+  const decreaseCount = () => {
+    setCount((current) => Math.max(0, current - 1));
+  };
+
+  /**
+   * Restablece el contador temporal a cero.
+   *
+   * El reinicio no modifica registros remotos ni datos locales de asistencia.
+   *
+   * @returns void
+   */
+  const resetCount = () => {
+    setCount(0);
+  };
 
   return (
     <div className="content-page attendance-page">
@@ -35,7 +79,7 @@ export function AsistentCount() {
             <Button
               className="attendance-counter-button attendance-decrease-button"
               variant="outline-secondary"
-              onClick={() => setCount((current) => Math.max(0, current - 1))}
+              onClick={decreaseCount}
               disabled={count === 0}
               aria-label="Disminuir asistencia en 1"
             >
@@ -44,7 +88,7 @@ export function AsistentCount() {
             </Button>
             <Button
               className="attendance-counter-button attendance-increase-button"
-              onClick={() => setCount((current) => current + 1)}
+              onClick={increaseCount}
               aria-label="Sumar 1 a la asistencia"
             >
               <Plus size={20} aria-hidden="true" />
@@ -55,7 +99,7 @@ export function AsistentCount() {
           <Button
             className="attendance-reset-button"
             variant="link"
-            onClick={() => setCount(0)}
+            onClick={resetCount}
             disabled={count === 0}
           >
             <RotateCcw size={16} aria-hidden="true" />

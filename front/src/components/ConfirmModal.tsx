@@ -1,5 +1,6 @@
 import { Button, Modal } from "react-bootstrap";
 
+/** Muestra un diálogo de confirmación y expone las acciones de cancelar o aceptar. */
 export function ConfirmModal({
   show,
   title,

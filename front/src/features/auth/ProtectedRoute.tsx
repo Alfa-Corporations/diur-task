@@ -5,6 +5,7 @@ import { getCurrentUser } from "./auth.api";
 import { currentUserQueryKey } from "./auth.keys";
 import { isUnauthorized } from "../../lib/api";
 
+/** Impide el acceso a rutas protegidas cuando no existe una sesión activa. */
 export function ProtectedRoute() {
   const location = useLocation();
   const userQuery = useQuery({

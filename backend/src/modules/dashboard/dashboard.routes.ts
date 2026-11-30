@@ -7,6 +7,7 @@ import { query } from "../../shared/db.js";
 export const dashboardRouter = Router();
 dashboardRouter.use(authenticate);
 
+/** Atiende solicitudes GET en /summary. */
 dashboardRouter.get(
   "/summary",
   asyncHandler(async (request, response) => {
@@ -60,6 +61,7 @@ dashboardRouter.get(
       ),
     ]);
 
+    /** Implementa la operación local denominada completedCount. */
     const completedCount = weeklyTasks.rows.filter((task) => task.completedAt).length;
     response.json({
       data: {

@@ -7,9 +7,11 @@ import { query as dbQuery } from "../../shared/db.js";
 export const reportsRouter = Router();
 reportsRouter.use(authenticate);
 
+/** Atiende solicitudes GET en /summary. */
 reportsRouter.get(
   "/summary",
   asyncHandler(async (request, response) => {
+    /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
     const query = z
       .object({ from: z.string().datetime().optional(), to: z.string().datetime().optional() })
       .parse(request.query);
@@ -83,13 +85,16 @@ reportsRouter.get(
   }),
 );
 
+/** Atiende solicitudes GET en /export. */
 reportsRouter.get(
   "/export",
   asyncHandler(async (request, response) => {
+    /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
     const query = z
       .object({ format: z.enum(["csv", "json"]).default("csv"), types: z.string().optional() })
       .parse(request.query);
     const userId = request.auth!.userId;
+    /** Implementa la operación local denominada types. */
     const types = new Set((query.types ?? "tasks").split(",").map((value) => value.trim()));
     const result: Record<string, unknown[]> = {};
     if (types.has("tasks"))

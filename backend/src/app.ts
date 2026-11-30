@@ -35,6 +35,7 @@ app.use(helmet());
 app.use(
   cors({
     credentials: true,
+    /** Valida el origen CORS de la petición. */
     origin: (origin, callback) => callback(null, !origin || corsOrigins.has(origin)),
   }),
 );

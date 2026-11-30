@@ -22,6 +22,7 @@ const activitySchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /. */
 activityRouter.get(
   "/",
   asyncHandler(async (request, response) => {
@@ -33,6 +34,7 @@ activityRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /. */
 activityRouter.post(
   "/",
   asyncHandler(async (request, response) => {
@@ -53,6 +55,7 @@ activityRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:id. */
 activityRouter.patch(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -76,6 +79,7 @@ activityRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:id. */
 activityRouter.delete(
   "/:id",
   asyncHandler(async (request, response) => {

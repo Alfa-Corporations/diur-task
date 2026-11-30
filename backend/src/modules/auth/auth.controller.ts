@@ -45,6 +45,7 @@ const setSessionCookies = (
   });
 };
 
+/** Elimina las cookies de acceso y actualización de la respuesta. */
 const clearSessionCookies = (response: Parameters<RequestHandler>[1]) => {
   response.clearCookie("diur_access", cookieOptions);
   response.clearCookie("diur_refresh", cookieOptions);

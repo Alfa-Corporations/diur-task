@@ -22,8 +22,10 @@ interface ReportSummary {
   habits: { active: number; completions: number };
 }
 
+/** Renderiza la página Reports. */
 export function ReportsPage() {
   const [types, setTypes] = useState("tasks,meetings,agreements,activities,goals,habits");
+  /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
   const query = useQuery({
     queryKey: ["reports", "summary"],
     queryFn: async () => (await api.get<{ data: ReportSummary }>("/reports/summary")).data.data,
@@ -50,6 +52,7 @@ export function ReportsPage() {
       ]
     : [];
 
+  /** Implementa la operación local denominada download. */
   const download = async (format: "csv" | "json") => {
     const response = await api.get(`/reports/export?format=${format}&types=${types}`, {
       responseType: "blob",

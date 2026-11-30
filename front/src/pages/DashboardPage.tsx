@@ -18,12 +18,15 @@ import { getCurrentUser } from "../features/auth/auth.api";
 import { currentUserQueryKey } from "../features/auth/auth.keys";
 import { api } from "../lib/api";
 
+/** Formatea date para su presentación. */
 const formatDate = (value: string) =>
   new Intl.DateTimeFormat("es", { day: "numeric", month: "short" }).format(new Date(value));
 
+/** Formatea time para su presentación. */
 const formatTime = (value: string) =>
   new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 
+/** Renderiza la página Dashboard. */
 export function DashboardPage() {
   const queryClient = useQueryClient();
   const userQuery = useQuery({
@@ -255,6 +258,7 @@ export function DashboardPage() {
   );
 }
 
+/** Renderiza el componente MetricCard. */
 function MetricCard({
   icon: Icon,
   tone,
@@ -284,6 +288,7 @@ function MetricCard({
   );
 }
 
+/** Implementa la operación local denominada AgendaItem. */
 function AgendaItem({ type, title, time }: { type: string; title: string; time: string }) {
   return (
     <div className="agenda-row">
@@ -296,6 +301,7 @@ function AgendaItem({ type, title, time }: { type: string; title: string; time: 
   );
 }
 
+/** Implementa la operación local denominada EmptyState. */
 function EmptyState({ icon: Icon, text }: { icon: typeof Inbox; text: string }) {
   return (
     <div className="empty-state">
@@ -305,6 +311,7 @@ function EmptyState({ icon: Icon, text }: { icon: typeof Inbox; text: string }) 
   );
 }
 
+/** Implementa la operación local denominada DashboardSkeleton. */
 function DashboardSkeleton() {
   return (
     <div aria-label="Cargando resumen" aria-busy="true">

@@ -30,9 +30,11 @@ const schema = z.object({
 
 type Input = z.infer<typeof schema>;
 
+/** Renderiza la página Activities. */
 export function ActivitiesPage() {
   const [deleting, setDeleting] = useState<ActivityRecord | null>(null);
   const queryClient = useQueryClient();
+  /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
   const query = useQuery({ queryKey: ["activities"], queryFn: serviceApi.activities.list });
   const removeMutation = useMutation({
     mutationFn: (id: string) => serviceApi.activities.remove(id),
@@ -103,6 +105,7 @@ export function ActivitiesPage() {
   );
 }
 
+/** Renderiza el componente ActivityForm. */
 function ActivityForm({ activity, close }: { activity: ActivityRecord | null; close: () => void }) {
   const queryClient = useQueryClient();
   const form = useForm<Input>({

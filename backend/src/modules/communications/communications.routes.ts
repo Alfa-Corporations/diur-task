@@ -16,6 +16,7 @@ const templateSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /templates. */
 communicationsRouter.get(
   "/templates",
   asyncHandler(async (request, response) => {
@@ -27,6 +28,7 @@ communicationsRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /templates. */
 communicationsRouter.post(
   "/templates",
   asyncHandler(async (request, response) => {
@@ -39,6 +41,7 @@ communicationsRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /templates/:id. */
 communicationsRouter.patch(
   "/templates/:id",
   asyncHandler(async (request, response) => {
@@ -56,6 +59,7 @@ communicationsRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /templates/:id. */
 communicationsRouter.delete(
   "/templates/:id",
   asyncHandler(async (request, response) => {
@@ -79,6 +83,7 @@ const messageSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /messages. */
 communicationsRouter.get(
   "/messages",
   asyncHandler(async (request, response) => {
@@ -90,6 +95,7 @@ communicationsRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /messages. */
 communicationsRouter.post(
   "/messages",
   asyncHandler(async (request, response) => {
@@ -110,6 +116,7 @@ communicationsRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /messages/:id. */
 communicationsRouter.patch(
   "/messages/:id",
   asyncHandler(async (request, response) => {
@@ -131,6 +138,7 @@ communicationsRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /messages/:id. */
 communicationsRouter.delete(
   "/messages/:id",
   asyncHandler(async (request, response) => {

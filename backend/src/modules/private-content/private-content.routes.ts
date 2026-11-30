@@ -17,9 +17,11 @@ const diarySchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /diary. */
 privateContentRouter.get(
   "/diary",
   asyncHandler(async (request, response) => {
+    /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
     const query = z.object({ search: z.string().trim().max(200).optional() }).parse(request.query);
     const values: unknown[] = [request.auth!.userId];
     const search = query.search
@@ -33,6 +35,7 @@ privateContentRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /diary. */
 privateContentRouter.post(
   "/diary",
   asyncHandler(async (request, response) => {
@@ -48,6 +51,7 @@ privateContentRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /diary/:id. */
 privateContentRouter.patch(
   "/diary/:id",
   asyncHandler(async (request, response) => {
@@ -71,6 +75,7 @@ privateContentRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /diary/:id. */
 privateContentRouter.delete(
   "/diary/:id",
   asyncHandler(async (request, response) => {
@@ -98,6 +103,7 @@ const librarySchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /library. */
 privateContentRouter.get(
   "/library",
   asyncHandler(async (request, response) => {
@@ -133,6 +139,7 @@ privateContentRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /library. */
 privateContentRouter.post(
   "/library",
   asyncHandler(async (request, response) => {
@@ -146,6 +153,7 @@ privateContentRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /library/:id. */
 privateContentRouter.patch(
   "/library/:id",
   asyncHandler(async (request, response) => {
@@ -166,6 +174,7 @@ privateContentRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /library/:id. */
 privateContentRouter.delete(
   "/library/:id",
   asyncHandler(async (request, response) => {
@@ -192,9 +201,11 @@ const scriptureSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /scripture. */
 privateContentRouter.get(
   "/scripture",
   asyncHandler(async (request, response) => {
+    /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
     const query = z.object({ search: z.string().trim().max(200).optional() }).parse(request.query);
     const values: unknown[] = [request.auth!.userId];
     if (query.search) values.push(`%${query.search}%`);
@@ -206,6 +217,7 @@ privateContentRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /scripture. */
 privateContentRouter.post(
   "/scripture",
   asyncHandler(async (request, response) => {
@@ -219,6 +231,7 @@ privateContentRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /scripture/:id. */
 privateContentRouter.patch(
   "/scripture/:id",
   asyncHandler(async (request, response) => {
@@ -242,6 +255,7 @@ privateContentRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /scripture/:id. */
 privateContentRouter.delete(
   "/scripture/:id",
   asyncHandler(async (request, response) => {

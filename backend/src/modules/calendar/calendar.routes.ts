@@ -22,6 +22,7 @@ const eventSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /events. */
 calendarRouter.get(
   "/events",
   asyncHandler(async (request, response) => {
@@ -54,6 +55,7 @@ calendarRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /events. */
 calendarRouter.post(
   "/events",
   asyncHandler(async (request, response) => {
@@ -88,6 +90,7 @@ calendarRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /events/:id. */
 calendarRouter.patch(
   "/events/:id",
   asyncHandler(async (request, response) => {
@@ -119,6 +122,7 @@ calendarRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /events/:id. */
 calendarRouter.delete(
   "/events/:id",
   asyncHandler(async (request, response) => {

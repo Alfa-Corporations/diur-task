@@ -44,6 +44,7 @@ const eventSchema = z.object({
 
 type EventInput = z.infer<typeof eventSchema>;
 
+/** Renderiza la página Calendar. */
 export function CalendarPage() {
   const userQuery = useQuery({
     queryKey: currentUserQueryKey,
@@ -55,6 +56,7 @@ export function CalendarPage() {
   const [editing, setEditing] = useState<CalendarRecord | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<CalendarRecord | null>(null);
   const queryClient = useQueryClient();
+  /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
   const query = useQuery({
     queryKey: ["calendar", category],
     queryFn: async () => {
@@ -78,6 +80,7 @@ export function CalendarPage() {
       setDeleting(null);
     },
   });
+  /** Implementa la operación local denominada filtered. */
   const filtered = useMemo(() => {
     const start = startForView(view, cursor);
     const end = endForView(view, cursor);
@@ -87,6 +90,7 @@ export function CalendarPage() {
     });
   }, [cursor, query.data, view]);
 
+  /** Implementa la operación local denominada shift. */
   const shift = (direction: number) => {
     const next = new Date(cursor);
     if (view === "month") next.setMonth(next.getMonth() + direction);
@@ -226,6 +230,7 @@ export function CalendarPage() {
   );
 }
 
+/** Renderiza el componente EventForm. */
 function EventForm({ event, close }: { event: CalendarRecord | null; close: () => void }) {
   const userQuery = useQuery({
     queryKey: currentUserQueryKey,
@@ -336,6 +341,7 @@ function EventForm({ event, close }: { event: CalendarRecord | null; close: () =
   );
 }
 
+/** Calcula el límite temporal usado por la vista del calendario. */
 function startForView(view: "month" | "week" | "day", cursor: Date) {
   const date = new Date(cursor);
   if (view === "day") date.setHours(0, 0, 0, 0);
@@ -351,6 +357,7 @@ function startForView(view: "month" | "week" | "day", cursor: Date) {
   return date;
 }
 
+/** Calcula el límite temporal usado por la vista del calendario. */
 function endForView(view: "month" | "week" | "day", cursor: Date) {
   const date = new Date(cursor);
   if (view === "day") date.setHours(23, 59, 59, 999);
@@ -366,6 +373,7 @@ function endForView(view: "month" | "week" | "day", cursor: Date) {
   return date;
 }
 
+/** Implementa la operación local denominada titleForView. */
 function titleForView(view: "month" | "week" | "day", cursor: Date) {
   if (view === "day") return new Intl.DateTimeFormat("es", { dateStyle: "full" }).format(cursor);
   if (view === "week")
@@ -373,6 +381,7 @@ function titleForView(view: "month" | "week" | "day", cursor: Date) {
   return new Intl.DateTimeFormat("es", { month: "long", year: "numeric" }).format(cursor);
 }
 
+/** Construye el valor o estructura asociado a monthdays. */
 function buildMonthDays(cursor: Date) {
   const start = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
@@ -383,6 +392,7 @@ function buildMonthDays(cursor: Date) {
   });
 }
 
+/** Compara los valores indicados y determina si representan lo mismo. */
 function sameDay(left: Date, right: Date) {
   return (
     left.getFullYear() === right.getFullYear() &&

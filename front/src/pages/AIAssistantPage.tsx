@@ -4,6 +4,7 @@ import { Alert, Button, Form } from "react-bootstrap";
 import { Sparkles } from "lucide-react";
 import { api } from "../lib/api";
 
+/** Renderiza la página AIAssistant. */
 export function AIAssistantPage() {
   const [action, setAction] = useState("DAILY");
   const [content, setContent] = useState("");
@@ -20,6 +21,7 @@ export function AIAssistantPage() {
       },
   });
 
+  /** Implementa la operación local denominada preview. */
   const preview = async () => {
     setError("");
     setResponse("");

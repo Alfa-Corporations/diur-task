@@ -97,6 +97,7 @@ const moduleCopy: Record<
   },
 };
 
+/** Renderiza la página PersonalModule. */
 export function PersonalModulePage({ kind }: { kind: PersonalModuleKind }) {
   const copy = moduleCopy[kind];
   const userQuery = useQuery({
@@ -106,6 +107,7 @@ export function PersonalModulePage({ kind }: { kind: PersonalModuleKind }) {
   const [deleting, setDeleting] = useState<PersonalRecord | null>(null);
   const queryClient = useQueryClient();
   const queryKey = ["personal", kind];
+  /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
   const query = useQuery({
     queryKey,
     queryFn: async () => {
@@ -204,6 +206,7 @@ export function PersonalModulePage({ kind }: { kind: PersonalModuleKind }) {
   );
 }
 
+/** Renderiza el componente PersonalForm. */
 function PersonalForm({
   kind,
   item,
@@ -219,6 +222,7 @@ function PersonalForm({
     queryFn: getCurrentUser,
   });
   const queryClient = useQueryClient();
+  /** Implementa la operación local denominada schema. */
   const schema = useMemo(() => personalSchema(kind), [kind]);
   const form = useForm<PersonalFormValues>({
     defaultValues: buildDefaultValues(kind, item),
@@ -253,6 +257,7 @@ function PersonalForm({
     },
   });
 
+  /** Implementa la operación local denominada submit. */
   const submit = form.handleSubmit((values) => {
     const result = schema.safeParse(values);
     if (!result.success) {
@@ -307,6 +312,7 @@ function PersonalForm({
   );
 }
 
+/** Gestiona el comportamiento específico de personalschema. */
 function personalSchema(kind: PersonalModuleKind) {
   if (kind === "diary") {
     return z.object({
@@ -369,6 +375,7 @@ interface FieldConfig {
   options?: Array<{ value: string; label: string }>;
 }
 
+/** Obtiene o calcula el valor asociado a fields. */
 function getFields(kind: PersonalModuleKind): FieldConfig[] {
   if (kind === "diary") {
     return [
@@ -444,6 +451,7 @@ function getFields(kind: PersonalModuleKind): FieldConfig[] {
   ];
 }
 
+/** Construye el valor o estructura asociado a defaultvalues. */
 function buildDefaultValues(kind: PersonalModuleKind, item: PersonalRecord | null) {
   if (!item) {
     return kind === "habits"
@@ -460,6 +468,7 @@ function buildDefaultValues(kind: PersonalModuleKind, item: PersonalRecord | nul
   };
 }
 
+/** Construye el valor o estructura asociado a payload. */
 function buildPayload(kind: PersonalModuleKind, values: PersonalFormValues) {
   if (kind === "family" || kind === "work") {
     return {
@@ -484,6 +493,7 @@ function buildPayload(kind: PersonalModuleKind, values: PersonalFormValues) {
   };
 }
 
+/** Obtiene o calcula el valor asociado a itemendpoint. */
 function getItemEndpoint(kind: PersonalModuleKind, endpoint: string, id: string) {
   if (kind === "family" || kind === "work") return `${endpoint}/${id}`;
   if (kind === "diary") return `/personal/diary/${id}`;

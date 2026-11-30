@@ -19,11 +19,13 @@ const taskSchema = z.object({
 
 type TaskInput = z.infer<typeof taskSchema>;
 
+/** Renderiza la página Tasks. */
 export function TasksPage() {
   const [view, setView] = useState<"list" | "board">("list");
   const [filter, setFilter] = useState("ALL");
   const [deleting, setDeleting] = useState<TaskRecord | null>(null);
   const queryClient = useQueryClient();
+  /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
   const query = useQuery({ queryKey: ["tasks"], queryFn: serviceApi.tasks.list });
   const removeMutation = useMutation({
     mutationFn: (id: string) => serviceApi.tasks.remove(id),
@@ -33,6 +35,7 @@ export function TasksPage() {
       setDeleting(null);
     },
   });
+  /** Implementa la operación local denominada items. */
   const items = useMemo(() => {
     const all = query.data ?? [];
     return all.filter((task) =>
@@ -47,6 +50,7 @@ export function TasksPage() {
     );
   }, [filter, query.data]);
 
+  /** Renderiza el componente renderTaskForm. */
   const renderTaskForm = (task: TaskRecord | null, close: () => void) => (
     <TaskForm task={task} close={close} />
   );
@@ -138,6 +142,7 @@ export function TasksPage() {
   );
 }
 
+/** Renderiza el componente TaskCard. */
 function TaskCard({ task, onDelete }: { task: TaskRecord; onDelete: () => void }) {
   const queryClient = useQueryClient();
   const toggle = useMutation({
@@ -188,6 +193,7 @@ function TaskCard({ task, onDelete }: { task: TaskRecord; onDelete: () => void }
   );
 }
 
+/** Renderiza el componente TaskForm. */
 function TaskForm({ task, close }: { task: TaskRecord | null; close: () => void }) {
   const queryClient = useQueryClient();
   const form = useForm<TaskInput>({

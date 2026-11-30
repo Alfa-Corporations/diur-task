@@ -18,6 +18,7 @@ export interface ServicePageProps<T> {
   addLabel?: string;
 }
 
+/** Renderiza una sección de registros con búsqueda, creación y eliminación. */
 export function ServicePage<T extends { id: string }>({
   title,
   eyebrow = "Gestión personal",
@@ -35,7 +36,9 @@ export function ServicePage<T extends { id: string }>({
 }: ServicePageProps<T>) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<T | null | undefined>(undefined);
+  /** Implementa la operación local denominada close. */
   const close = () => setEditing(undefined);
+  /** Implementa la operación local denominada filtered. */
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return needle

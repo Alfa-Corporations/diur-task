@@ -8,6 +8,7 @@ import { env } from "../../config/env.js";
 export const aiRouter = Router();
 aiRouter.use(authenticate);
 
+/** Atiende solicitudes GET en /status. */
 aiRouter.get(
   "/status",
   asyncHandler(async (_request, response) => {
@@ -22,6 +23,7 @@ aiRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /preview. */
 aiRouter.post(
   "/preview",
   asyncHandler(async (request, response) => {

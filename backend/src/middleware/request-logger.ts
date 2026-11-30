@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 
 export const requestLogger: RequestHandler = (request, response, next) => {
   const startedAt = Date.now();
+  /** Registra el resultado de la petición cuando termina la respuesta. */
   response.on("finish", () => {
     const entry = JSON.stringify({
       method: request.method,

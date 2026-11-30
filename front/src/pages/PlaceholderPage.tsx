@@ -1,6 +1,7 @@
 import { Card } from "react-bootstrap";
 import { Construction } from "lucide-react";
 
+/** Renderiza la página Placeholder. */
 export function PlaceholderPage({ title }: { title: string }) {
   return (
     <div className="content-page">

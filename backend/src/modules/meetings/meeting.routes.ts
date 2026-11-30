@@ -9,6 +9,7 @@ import { meetingSchema, updateMeetingSchema } from "./meeting.schemas.js";
 export const meetingRouter = Router();
 meetingRouter.use(authenticate);
 
+/** Atiende solicitudes GET en /. */
 meetingRouter.get(
   "/",
   asyncHandler(async (request, response) => {
@@ -23,6 +24,7 @@ meetingRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /. */
 meetingRouter.post(
   "/",
   asyncHandler(async (request, response) => {
@@ -44,6 +46,7 @@ meetingRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:id. */
 meetingRouter.patch(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -74,6 +77,7 @@ meetingRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:id. */
 meetingRouter.delete(
   "/:id",
   asyncHandler(async (request, response) => {

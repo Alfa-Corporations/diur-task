@@ -16,6 +16,7 @@ const credentialsSchema = z.object({
 
 type AuthPageProps = { mode: "login" | "register" };
 
+/** Muestra el formulario correspondiente al modo de autenticación. */
 export function AuthPage({ mode }: AuthPageProps) {
   const isRegister = mode === "register";
   const queryClient = useQueryClient();
@@ -46,6 +47,7 @@ export function AuthPage({ mode }: AuthPageProps) {
   const currentUser = queryClient.getQueryData(currentUserQueryKey);
   if (currentUser) return <Navigate to="/" replace />;
 
+  /** Implementa la operación local denominada onSubmit. */
   const onSubmit = form.handleSubmit((credentials) => {
     setFormError("");
     mutation.mutate(credentials);

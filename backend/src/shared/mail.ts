@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
 import { AppError } from "./errors.js";
 
+/** Envía por correo el enlace de recuperación de contraseña. */
 export async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
   const origin = env.FRONTEND_ORIGINS.split(",")[0]?.trim() || new URL(env.HOST).origin;
   if (!env.SMTP_HOST || !env.SMTP_PORT || !env.SMTP_FROM || !origin) {

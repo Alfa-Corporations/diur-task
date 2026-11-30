@@ -51,6 +51,7 @@ export interface DashboardSummary {
   weekly: { created: number; completed: number };
 }
 
+/** Obtiene o calcula el valor asociado a dashboardsummary. */
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   const response = await api.get<{ data: DashboardSummary }>("/dashboard/summary");
   return response.data.data;

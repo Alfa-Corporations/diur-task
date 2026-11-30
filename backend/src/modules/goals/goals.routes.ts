@@ -20,6 +20,7 @@ const goalSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /. */
 goalRouter.get(
   "/",
   asyncHandler(async (request, response) => {
@@ -36,6 +37,7 @@ goalRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /. */
 goalRouter.post(
   "/",
   asyncHandler(async (request, response) => {
@@ -53,6 +55,7 @@ goalRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:id. */
 goalRouter.patch(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -82,6 +85,7 @@ goalRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:id. */
 goalRouter.delete(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -95,6 +99,7 @@ goalRouter.delete(
   }),
 );
 
+/** Atiende solicitudes POST en /:id/progress. */
 goalRouter.post(
   "/:id/progress",
   asyncHandler(async (request, response) => {
@@ -102,6 +107,7 @@ goalRouter.post(
     const input = z
       .object({ value: z.number().finite().min(0), note: z.string().trim().max(2000).optional() })
       .parse(request.body);
+    /** Implementa la operación local denominada progress. */
     const progress = await withTransaction(async (client) => {
       const { rowCount } = await client.query(
         `SELECT 1 FROM "PersonalGoal" WHERE "id" = $1 AND "userId" = $2 AND "deletedAt" IS NULL FOR UPDATE`,

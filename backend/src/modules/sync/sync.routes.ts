@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 export const syncRouter = Router();
 syncRouter.use(authenticate);
 
+/** Atiende solicitudes POST en /operations. */
 syncRouter.post(
   "/operations",
   asyncHandler(async (request, response) => {
@@ -37,6 +38,7 @@ syncRouter.post(
     const userId = request.auth!.userId;
 
     const result = { operationId: input.operationId, applied: true };
+    /** Implementa la operación local denominada responseResult. */
     const responseResult = await withTransaction(async (client) => {
       const reserved = await client.query(
         `INSERT INTO "IdempotencyRecord" ("id", "userId", "operationKey", "responseJson") VALUES ($1, $2, $3, $4)
@@ -71,6 +73,7 @@ syncRouter.post(
   }),
 );
 
+/** Atiende solicitudes GET en /conflicts. */
 syncRouter.get(
   "/conflicts",
   asyncHandler(async (request, response) => {
@@ -82,6 +85,7 @@ syncRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /conflicts/:operationId/resolution. */
 syncRouter.post(
   "/conflicts/:operationId/resolution",
   asyncHandler(async (request, response) => {

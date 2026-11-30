@@ -19,6 +19,7 @@ const agreementSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /. */
 agreementRouter.get(
   "/",
   asyncHandler(async (request, response) => {
@@ -36,6 +37,7 @@ agreementRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /. */
 agreementRouter.post(
   "/",
   asyncHandler(async (request, response) => {
@@ -60,6 +62,7 @@ agreementRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:id. */
 agreementRouter.patch(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -92,6 +95,7 @@ agreementRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:id. */
 agreementRouter.delete(
   "/:id",
   asyncHandler(async (request, response) => {

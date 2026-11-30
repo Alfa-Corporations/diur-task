@@ -19,9 +19,11 @@ const schema = z.object({
 
 type Input = z.infer<typeof schema>;
 
+/** Renderiza la página Agreements. */
 export function AgreementsPage() {
   const [deleting, setDeleting] = useState<AgreementRecord | null>(null);
   const queryClient = useQueryClient();
+  /** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
   const query = useQuery({ queryKey: ["agreements"], queryFn: serviceApi.agreements.list });
   const removeMutation = useMutation({
     mutationFn: (id: string) => serviceApi.agreements.remove(id),
@@ -86,6 +88,7 @@ export function AgreementsPage() {
   );
 }
 
+/** Renderiza el componente AgreementForm. */
 function AgreementForm({
   agreement,
   close,

@@ -45,12 +45,14 @@ export interface SyncMeta {
   updatedAt: string;
 }
 
+/** Implementa la operación local denominada DiurOfflineDatabase. */
 export class DiurOfflineDatabase extends Dexie {
   entities!: EntityTable<LocalEntity, "id">;
   pendingOperations!: EntityTable<PendingOperation, "id">;
   conflicts!: EntityTable<SyncConflict, "id">;
   syncMeta!: EntityTable<SyncMeta, "key">;
 
+  /** Inicializa la instancia y sus recursos internos. */
   constructor() {
     super("diur-task-offline");
     this.version(1).stores({
@@ -64,6 +66,7 @@ export class DiurOfflineDatabase extends Dexie {
 
 export const offlineDb = new DiurOfflineDatabase();
 
+/** Genera un identificador único para una operación local. */
 export function createOperationId(): string {
   if ("randomUUID" in crypto) return crypto.randomUUID();
   return `op-${Date.now()}-${Math.random().toString(36).slice(2)}`;

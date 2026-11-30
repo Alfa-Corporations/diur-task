@@ -9,6 +9,7 @@ import { createTaskSchema, updateTaskSchema } from "./task.schemas.js";
 export const taskRouter = Router();
 taskRouter.use(authenticate);
 
+/** Atiende solicitudes GET en /. */
 taskRouter.get(
   "/",
   asyncHandler(async (request, response) => {
@@ -20,6 +21,7 @@ taskRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /. */
 taskRouter.post(
   "/",
   asyncHandler(async (request, response) => {
@@ -55,6 +57,7 @@ taskRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:id. */
 taskRouter.patch(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -89,6 +92,7 @@ taskRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:id. */
 taskRouter.delete(
   "/:id",
   asyncHandler(async (request, response) => {
@@ -99,6 +103,7 @@ taskRouter.delete(
   }),
 );
 
+/** Atiende solicitudes GET en /:id/subtasks. */
 taskRouter.get(
   "/:id/subtasks",
   asyncHandler(async (request, response) => {
@@ -116,6 +121,7 @@ taskRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /:id/subtasks. */
 taskRouter.post(
   "/:id/subtasks",
   asyncHandler(async (request, response) => {
@@ -138,6 +144,7 @@ taskRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:id/subtasks/:subtaskId. */
 taskRouter.patch(
   "/:id/subtasks/:subtaskId",
   asyncHandler(async (request, response) => {
@@ -167,6 +174,7 @@ taskRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:id/subtasks/:subtaskId. */
 taskRouter.delete(
   "/:id/subtasks/:subtaskId",
   asyncHandler(async (request, response) => {

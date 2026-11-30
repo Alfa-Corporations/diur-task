@@ -27,26 +27,33 @@ interface SessionRow extends QueryResultRow {
   createdAt: Date;
 }
 
+/** Implementa la operación local denominada refreshExpiry. */
 const refreshExpiry = (): Date =>
   new Date(Date.now() + env.REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
 
+/** Implementa la operación local denominada hashToken. */
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
 
+/** Implementa la operación local denominada equalTokenHash. */
 const equalTokenHash = (left: string, right: string): boolean => {
   const leftBuffer = Buffer.from(left, "hex");
   const rightBuffer = Buffer.from(right, "hex");
   return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
 };
 
+/** Implementa la operación local denominada createRefreshSecret. */
 const createRefreshSecret = (): string => randomBytes(32).toString("base64url");
+/** Implementa la operación local denominada encodeRefreshCookie. */
 const encodeRefreshCookie = (sessionId: string, secret: string): string => `${sessionId}.${secret}`;
 
+/** Implementa la operación local denominada makeAccessToken. */
 const makeAccessToken = (userId: string, sessionId: string): string =>
   jwt.sign({ sid: sessionId }, jwtAccessSecret, {
     subject: userId,
     expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions["expiresIn"],
   });
 
+/** Implementa la operación local denominada publicUser. */
 const publicUser = (user: Pick<UserRow, "id" | "email" | "displayName" | "createdAt">) => ({
   id: user.id,
   email: user.email,
@@ -54,6 +61,7 @@ const publicUser = (user: Pick<UserRow, "id" | "email" | "displayName" | "create
   createdAt: user.createdAt,
 });
 
+/** Registra una cuenta con la contraseña cifrada y devuelve su usuario público. */
 export const register = async (input: CredentialsInput) => {
   const email = input.email.toLowerCase();
   const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
@@ -75,6 +83,7 @@ export const register = async (input: CredentialsInput) => {
   }
 };
 
+/** Verifica las credenciales y crea una sesión con tokens de acceso y actualización. */
 export const login = async (input: CredentialsInput) => {
   const {
     rows: [user],
@@ -98,6 +107,7 @@ export const login = async (input: CredentialsInput) => {
   };
 };
 
+/** Cambia la contraseña del usuario y revoca las demás sesiones activas. */
 export const changePassword = async (
   userId: string,
   sessionId: string,
@@ -126,6 +136,7 @@ export const changePassword = async (
   });
 };
 
+/** Valida y rota un token de actualización, creando nuevos tokens de sesión. */
 export const refreshSession = async (refreshToken: string) => {
   const separator = refreshToken.indexOf(".");
   if (separator <= 0 || separator === refreshToken.length - 1) {
@@ -174,6 +185,7 @@ export const refreshSession = async (refreshToken: string) => {
   };
 };
 
+/** Revoca una sesión concreta perteneciente al usuario. */
 export const revokeSession = async (sessionId: string, userId: string): Promise<void> => {
   await query(
     `UPDATE "Session" SET "revokedAt" = CURRENT_TIMESTAMP WHERE "id" = $1 AND "userId" = $2 AND "revokedAt" IS NULL`,
@@ -181,6 +193,7 @@ export const revokeSession = async (sessionId: string, userId: string): Promise<
   );
 };
 
+/** Revoca una sesión si el token de actualización proporcionado es válido. */
 export const revokeByRefreshToken = async (refreshToken: string | undefined): Promise<void> => {
   if (!refreshToken) return;
   const separator = refreshToken.indexOf(".");
@@ -210,6 +223,7 @@ export const revokeByRefreshToken = async (refreshToken: string | undefined): Pr
   );
 };
 
+/** Crea y almacena un token de recuperación de contraseña. */
 export const createPasswordResetToken = async (userId: string) => {
   const token = randomBytes(32).toString("base64url");
   await query(
@@ -219,6 +233,7 @@ export const createPasswordResetToken = async (userId: string) => {
   return token;
 };
 
+/** Solicita el envío seguro de un enlace de restablecimiento si existe la cuenta. */
 export const requestPasswordReset = async (email: string): Promise<void> => {
   if (!env.SMTP_HOST || !env.SMTP_PORT || !env.SMTP_FROM) {
     throw new AppError(503, "Password recovery email is not configured", "EMAIL_NOT_CONFIGURED");
@@ -242,6 +257,7 @@ export const requestPasswordReset = async (email: string): Promise<void> => {
   }
 };
 
+/** Valida un token de recuperación y reemplaza la contraseña del usuario. */
 export const resetPassword = async (token: string, password: string): Promise<void> => {
   const tokenHash = hashToken(token);
   const {

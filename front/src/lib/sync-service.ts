@@ -7,6 +7,7 @@ export type SyncResult = {
   conflicts: number;
 };
 
+/** Sincroniza las operaciones locales pendientes con el servidor y registra conflictos. */
 export async function synchronizeAccount(userId: string): Promise<SyncResult> {
   if (!navigator.onLine) {
     const pending = await offlineDb.pendingOperations.where("userId").equals(userId).count();
@@ -63,6 +64,7 @@ export async function synchronizeAccount(userId: string): Promise<SyncResult> {
   };
 }
 
+/** Envía una operación local pendiente al endpoint de sincronización. */
 async function dispatchOperation(operation: PendingOperation): Promise<void> {
   await api.post(
     "/sync/operations",
@@ -78,10 +80,12 @@ async function dispatchOperation(operation: PendingOperation): Promise<void> {
   );
 }
 
+/** Obtiene o calcula el valor asociado a errormessage. */
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "No se pudo sincronizar";
 }
 
+/** Resuelve un conflicto conservando la versión local o aplicando la versión del servidor. */
 export async function resolveConflict(
   conflictId: string,
   resolution: "local" | "server",
@@ -115,6 +119,7 @@ export async function resolveConflict(
   await offlineDb.conflicts.delete(conflictId);
 }
 
+/** Obtiene el número de conflictos locales asociados al usuario. */
 export async function getConflictCount(userId: string): Promise<number> {
   return offlineDb.conflicts.where("userId").equals(userId).count();
 }

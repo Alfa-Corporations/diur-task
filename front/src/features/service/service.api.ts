@@ -52,6 +52,7 @@ export type ActivityRecord = {
   status: "PLANNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 };
 
+/** Implementa la operación local denominada unwrap. */
 const unwrap = async <T>(path: string, key: string): Promise<T[]> => {
   const response = await api.get<{ data: Record<string, T[]> }>(path);
   return response.data.data[key];

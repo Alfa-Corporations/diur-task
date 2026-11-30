@@ -41,6 +41,7 @@ const messageSchema = z.object({
 type TemplateInput = z.infer<typeof templateSchema>;
 type MessageInput = z.infer<typeof messageSchema>;
 
+/** Renderiza la página Communications. */
 export function CommunicationsPage() {
   const [tab, setTab] = useState("drafts");
   const [editingTemplate, setEditingTemplate] = useState<Template | null | undefined>(undefined);
@@ -224,6 +225,7 @@ export function CommunicationsPage() {
   );
 }
 
+/** Renderiza el componente TemplateModal. */
 function TemplateModal({ template, onClose }: { template: Template | null; onClose: () => void }) {
   const queryClient = useQueryClient();
   const form = useForm<TemplateInput>({
@@ -312,6 +314,7 @@ function TemplateModal({ template, onClose }: { template: Template | null; onClo
   );
 }
 
+/** Renderiza el componente MessageModal. */
 function MessageModal({
   message,
   templates,
@@ -370,6 +373,7 @@ function MessageModal({
                   onChange={(event) => {
                     const id = event.target.value;
                     setTemplateId(id);
+                    /** Implementa la operación local denominada template. */
                     const template = templates.find((item) => item.id === id);
                     if (template) {
                       form.setValue("subject", template.title);

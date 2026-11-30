@@ -19,6 +19,7 @@ const agendaSchema = z
   })
   .strict();
 
+/** Atiende solicitudes GET en /:meetingId/items. */
 agendaRouter.get(
   "/:meetingId/items",
   asyncHandler(async (request, response) => {
@@ -36,6 +37,7 @@ agendaRouter.get(
   }),
 );
 
+/** Atiende solicitudes POST en /:meetingId/items. */
 agendaRouter.post(
   "/:meetingId/items",
   asyncHandler(async (request, response) => {
@@ -55,6 +57,7 @@ agendaRouter.post(
   }),
 );
 
+/** Atiende solicitudes PATCH en /:meetingId/items/:itemId. */
 agendaRouter.patch(
   "/:meetingId/items/:itemId",
   asyncHandler(async (request, response) => {
@@ -75,6 +78,7 @@ agendaRouter.patch(
   }),
 );
 
+/** Atiende solicitudes DELETE en /:meetingId/items/:itemId. */
 agendaRouter.delete(
   "/:meetingId/items/:itemId",
   asyncHandler(async (request, response) => {
@@ -91,6 +95,7 @@ agendaRouter.delete(
   }),
 );
 
+/** Atiende solicitudes PUT en /:meetingId/minutes. */
 agendaRouter.put(
   "/:meetingId/minutes",
   asyncHandler(async (request, response) => {

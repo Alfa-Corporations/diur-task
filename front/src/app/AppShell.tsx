@@ -23,6 +23,7 @@ import { countConflicts, countPendingOperations } from "../lib/offline-store";
 
 type ThemeMode = "light" | "dark" | "auto";
 
+/** Renderiza la estructura principal y la navegación de la aplicación. */
 export function AppShell({ children, user }: { children: ReactNode; user: User }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -55,6 +56,7 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
+    /** Implementa la operación local denominada applyTheme. */
     const applyTheme = () =>
       (document.documentElement.dataset.theme =
         theme === "auto" ? (media.matches ? "dark" : "light") : theme);
@@ -66,12 +68,14 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
 
   useEffect(() => {
     let active = true;
+    /** Implementa la operación local denominada refreshStatus. */
     const refreshStatus = async () => {
       const pending = await countPendingOperations(user.id);
       const conflicts = await countConflicts(user.id);
       if (!active) return;
       setSyncStatus(conflicts > 0 ? "conflict" : pending > 0 ? "pending" : "synced");
     };
+    /** Implementa la operación local denominada handleConnection. */
     const handleConnection = () => {
       const online = navigator.onLine;
       setConnectionStatus(online ? "online" : "offline");
@@ -96,11 +100,14 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
     };
   }, [user.id]);
 
+  /** Implementa la operación local denominada filteredRoutes. */
   const filteredRoutes = searchableRoutes.filter((item) =>
     item.label.toLowerCase().includes(search.trim().toLowerCase()),
   );
+  /** Implementa la operación local denominada closeDrawer. */
   const closeDrawer = () => setDrawerOpen(false);
 
+  /** Implementa la operación local denominada SidebarContent. */
   const SidebarContent = () => (
     <div className="app-sidebar-content">
       <div className="sidebar-brand">

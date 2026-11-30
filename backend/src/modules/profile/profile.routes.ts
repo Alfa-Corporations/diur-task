@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 export const profileRouter = Router();
 profileRouter.use(authenticate);
 
+/** Atiende solicitudes PATCH en /. */
 profileRouter.patch(
   "/",
   asyncHandler(async (request, response) => {
@@ -27,6 +28,7 @@ profileRouter.patch(
   }),
 );
 
+/** Atiende solicitudes GET en /preferences. */
 profileRouter.get(
   "/preferences",
   asyncHandler(async (request, response) => {
@@ -41,6 +43,7 @@ profileRouter.get(
   }),
 );
 
+/** Atiende solicitudes PATCH en /preferences. */
 profileRouter.patch(
   "/preferences",
   asyncHandler(async (request, response) => {
@@ -59,8 +62,11 @@ profileRouter.patch(
       request.auth!.userId,
       ...fields.map(([, value]) => value),
     ];
+    /** Implementa la operación local denominada columns. */
     const columns = fields.map(([column]) => `"${column}"`).join(", ");
+    /** Implementa la operación local denominada placeholders. */
     const placeholders = fields.map((_, index) => `$${index + 3}`).join(", ");
+    /** Implementa la operación local denominada updates. */
     const updates = fields.map(([column]) => `"${column}" = EXCLUDED."${column}"`);
     updates.push(`"updatedAt" = CURRENT_TIMESTAMP`);
     const {
@@ -75,6 +81,7 @@ profileRouter.patch(
   }),
 );
 
+/** Atiende solicitudes GET en /sessions. */
 profileRouter.get(
   "/sessions",
   asyncHandler(async (request, response) => {
@@ -93,6 +100,7 @@ profileRouter.get(
   }),
 );
 
+/** Atiende solicitudes DELETE en /sessions/:id. */
 profileRouter.delete(
   "/sessions/:id",
   asyncHandler(async (request, response) => {
