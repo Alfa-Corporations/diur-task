@@ -2,9 +2,22 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     react(),
+    ...(command === "serve"
+      ? [
+          {
+            name: "disable-dev-manifest",
+            transformIndexHtml(html: string) {
+              return html.replace(
+                /\s*<link rel="manifest" href="\/manifest\.webmanifest"\s*\/>/,
+                "",
+              );
+            },
+          },
+        ]
+      : []),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
@@ -15,4 +28,13 @@ export default defineConfig({
       },
     }),
   ],
-});
+  server: {
+    proxy: {
+      "/api/v1": {
+        target: "http://localhost:8003",
+        changeOrigin: true,
+        headers: { origin: "http://localhost:5173" },
+      },
+    },
+  },
+}));

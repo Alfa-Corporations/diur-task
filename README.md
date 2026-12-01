@@ -29,11 +29,11 @@ Cuando tengas disponible una base de datos:
 
 1. Copia `backend/.env.example` a `backend/.env` y configura `DB_NAME`, `DB_HOST`, `DB_PASSWORD`, `DB_PORT`, `DB_USER`, `PORT`, `HOST` y un `SECRET_KEY` aleatorio y robusto.
 2. Desde `backend/`, ejecuta `npm ci`, `npm run db:migrate:dev` y `npm run dev`. Para despliegues con migraciones ya construidas, usa `npm run db:migrate:deploy`.
-3. En `front/.env.local`, establece `VITE_API_URL=http://localhost:8003/api/v1`; desde `front/`, ejecuta `npm ci` y `npm run dev`.
+3. Desde `front/`, ejecuta `npm ci` y `npm run dev`. En desarrollo, Vite envía automáticamente las solicitudes `/api/v1` al backend local en el puerto `8003`; no configures una URL `localhost` en el navegador.
 
 El servidor de PostgreSQL puede ser local, remoto o administrado por un proveedor. Docker Compose es solo una alternativa si quieres levantar servicios localmente; no se ha creado una base de datos ni es necesario instalar Docker para seguir.
 
-El frontend de Vite estará en `http://localhost:5173`; la API en `http://localhost:8003`. `HOST` configura el origen adicional permitido por CORS; también se admite el origen local de Vite.
+El frontend de Vite estará en `http://localhost:5173`; la API en `http://localhost:8003`. El proxy de desarrollo permite usar la misma API desde un navegador que accede al frontend mediante un túnel. `HOST` configura el origen adicional permitido por CORS; también se admite el origen local de Vite.
 
 ## Ejecución en tus servidores
 

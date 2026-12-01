@@ -1,6 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 
-const baseURL = import.meta.env.VITE_API_URL;
+const baseURL = import.meta.env.DEV ? "/api/v1" : import.meta.env.VITE_API_URL;
 if (!baseURL) {
   throw new Error("VITE_API_URL must be configured before starting the frontend");
 }
