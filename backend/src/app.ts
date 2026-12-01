@@ -25,6 +25,8 @@ import { aiRouter } from "./modules/ai/ai.routes.js";
 import { syncRouter } from "./modules/sync/sync.routes.js";
 import { AppError } from "./shared/errors.js";
 import { env } from "./config/env.js";
+import swaggerUi from "swagger-ui-express";
+import { openApiDocument } from "./docs/openapi.js";
 
 export const app = express();
 
@@ -46,6 +48,19 @@ app.use(cookieParser());
 app.get("/health", (_request, response) => {
   response.json({ status: "ok" });
 });
+
+app.get("/api/openapi.json", (_request, response) => {
+  response.json(openApiDocument);
+});
+app.use(
+  "/api/docs",
+  swaggerUi.serve,
+  swaggerUi.setup(openApiDocument, {
+    explorer: true,
+    customSiteTitle: "DIUR TASK API - Swagger",
+    swaggerOptions: { withCredentials: true },
+  }),
+);
 
 const api = express.Router();
 api.use("/auth", authRouter);

@@ -11,6 +11,7 @@ El repositorio contiene dos aplicaciones desplegables por separado:
 - [`front/`](./front/): React, TypeScript y Vite. Se publica manualmente en Firebase Hosting. La URL de la API se configura con `VITE_API_URL`.
 - [`backend/`](./backend/): API REST Express + TypeScript + `pg`. Se ejecuta en Ubuntu con el gestor de procesos que elijas (por ejemplo PM2) y se conecta a PostgreSQL.
 - [`docker-compose.yml`](./docker-compose.yml): alternativa opcional para desarrollo local; Docker no es requisito para compilar ni para ejecutar el backend en Ubuntu.
+- Swagger UI está disponible en `/api/docs` y el documento OpenAPI en `/api/openapi.json`.
 
 El frontend nunca recibe credenciales de base de datos ni tokens permanentes. La API autentica con cookies HttpOnly y restringe las consultas privadas al usuario extraído de la sesión. Configure dominios propios relacionados (por ejemplo, `app.ejemplo.com` y `api.ejemplo.com`) para que las cookies de sesión funcionen de forma fiable entre Firebase y la API.
 
@@ -35,11 +36,13 @@ El servidor de PostgreSQL puede ser local, remoto o administrado por un proveedo
 
 El frontend de Vite estará en `http://localhost:5173`; la API en `http://localhost:8003`. El proxy de desarrollo permite usar la misma API desde un navegador que accede al frontend mediante un túnel. `HOST` configura el origen adicional permitido por CORS; también se admite el origen local de Vite.
 
+El archivo `front/.env` usa `/api/v1` en desarrollo y el proxy de Vite lo envía a `http://localhost:8003`. La compilación de producción usa `front/.env.production`, que define `https://diurtask.alfauzcat.com/api/v1`; Vite selecciona automáticamente el archivo según el modo de compilación.
+
 ## Ejecución en tus servidores
 
 El proyecto no inicia servicios, crea recursos en Firebase ni configura PM2. Para preparar el backend para tu proceso de despliegue, en Ubuntu instala dependencias, configura sus variables de entorno, compila con `npm run build` y aplica las migraciones con `npm run db:migrate:deploy`. El punto de entrada compilado es `backend/dist/server.js`, que puedes iniciar con PM2 según la configuración que tú elijas.
 
-El frontend produce sus archivos estáticos con `npm run build` en `front/` (salida en `front/dist`). La publicación en Firebase y sus ajustes quedan a tu cargo. La API necesita la URL pública final del frontend en `CORS_ORIGINS`; usa cookies seguras y HTTPS en producción.
+El frontend produce sus archivos estáticos con `npm run build` en `front/` (salida en `front/dist`). La publicación en Firebase y sus ajustes quedan a tu cargo. La API necesita la URL pública final del frontend en `CORS_ORIGINS`; usa cookies seguras y HTTPS en producción. La documentación interactiva de la API está en `https://diurtask.alfauzcat.com/api/docs`.
 
 La recuperación de contraseña envía un enlace por SMTP. Configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` y, si el servidor requiere autenticación, `SMTP_USER` y `SMTP_PASSWORD`; si no se configuran, la API responde explícitamente que la función no está habilitada.
 

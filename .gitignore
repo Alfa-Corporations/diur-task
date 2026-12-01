@@ -6,6 +6,7 @@ coverage/
 .env.*
 !.env.example
 !.env.test.example
+!front/.env.production
 *.log
 .DS_Store
 .firebase/
