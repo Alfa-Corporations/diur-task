@@ -88,7 +88,7 @@ export const jwtAccessSecret = createHmac("sha256", env.SECRET_KEY)
   .update("diur-task:access-token")
   .digest("hex");
 export const corsOrigins = new Set(
-  [env.HOST, "http://localhost:5173", ...(env.CORS_ORIGINS ?? "").split(",")]
+  [env.HOST, "http://localhost:5173","https://diur-task.web.app", ...(env.CORS_ORIGINS ?? "").split(",")]
     .map((origin) => origin.trim())
     .filter(Boolean),
 );
