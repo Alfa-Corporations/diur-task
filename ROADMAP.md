@@ -17,12 +17,12 @@ front/
   src/lib/                 cliente HTTP
   src/pages/               páginas
 backend/
-  migrations/              migraciones SQL de PostgreSQL
   src/config/              entorno validado
+  src/models/              modelos Sequelize y relaciones
   src/middleware/          autenticación, errores y origen
   src/modules/auth/        registro, login, refresh y logout
   src/modules/tasks/       ejemplo de recurso privado
-  src/shared/              errores, utilidades y conexión pg
+  src/shared/              errores y utilidades de persistencia
   tests/                   integración de API y aislamiento
 ```
 

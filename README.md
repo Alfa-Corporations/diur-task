@@ -9,8 +9,7 @@ DIUR TASK es una aplicación privada de organización personal para ayudar a org
 El repositorio contiene dos aplicaciones desplegables por separado:
 
 - [`front/`](./front/): React, TypeScript y Vite. Se publica manualmente en Firebase Hosting. La URL de la API se configura con `VITE_API_URL`.
-- [`backend/`](./backend/): API REST Express + TypeScript + `pg`. Se ejecuta en Ubuntu con el gestor de procesos que elijas (por ejemplo PM2) y se conecta a PostgreSQL.
-- [`docker-compose.yml`](./docker-compose.yml): alternativa opcional para desarrollo local; Docker no es requisito para compilar ni para ejecutar el backend en Ubuntu.
+- [`backend/`](./backend/): API REST Express + TypeScript + Sequelize, con PostgreSQL como base de datos. Se ejecuta en Ubuntu con el gestor de procesos que elijas (por ejemplo PM2).
 - Swagger UI está disponible en `/api/docs` y el documento OpenAPI en `/api/openapi.json`.
 
 El frontend nunca recibe credenciales de base de datos ni tokens permanentes. La API autentica con cookies HttpOnly y restringe las consultas privadas al usuario extraído de la sesión. Configure dominios propios relacionados (por ejemplo, `app.ejemplo.com` y `api.ejemplo.com`) para que las cookies de sesión funcionen de forma fiable entre Firebase y la API.
@@ -20,31 +19,31 @@ Consulte [`ROADMAP.md`](./ROADMAP.md) para el diseño, los módulos, las convenc
 ## Requisitos
 
 - Node.js 20.19+ (Node 22+ recomendado) y npm.
-- Una base de datos PostgreSQL accesible al backend para ejecutar la API, migraciones y pruebas de integración.
+- Una base de datos PostgreSQL accesible al backend para ejecutar la API y las pruebas de integración.
 
 ## Base de datos y desarrollo
 
-El backend consulta PostgreSQL directamente con `pg`. Las migraciones SQL versionadas están en [`backend/migrations/`](./backend/migrations/). No hace falta tener una base local si todavía no vas a probar las rutas que acceden a datos.
+El backend usa Sequelize y define sus tablas y relaciones en `backend/src/models/`. Al arrancar, autentica la conexión y ejecuta `sequelize.sync({ force: false })`: crea las tablas que falten sin borrar tablas existentes. No modifica automáticamente las columnas de tablas ya creadas; cualquier cambio en tablas existentes debe aplicarse de forma manual en PostgreSQL.
 
 Cuando tengas disponible una base de datos:
 
-1. Copia `backend/.env.example` a `backend/.env` y configura `DB_NAME`, `DB_HOST`, `DB_PASSWORD`, `DB_PORT`, `DB_USER`, `PORT`, `HOST` y un `SECRET_KEY` aleatorio y robusto.
-2. Desde `backend/`, ejecuta `npm ci`, `npm run db:migrate:dev` y `npm run dev`. Para despliegues con migraciones ya construidas, usa `npm run db:migrate:deploy`.
-3. Desde `front/`, ejecuta `npm ci` y `npm run dev`. En desarrollo, Vite envía automáticamente las solicitudes `/api/v1` al backend local en el puerto `8003`; no configures una URL `localhost` en el navegador.
+1. Configura `backend/.env` con `DB_NAME`, `DB_HOST`, `DB_PASSWORD`, `DB_PORT`, `DB_USER`, `PORT`, `HOST` y un `SECRET_KEY` aleatorio y robusto.
+2. Desde `backend/`, ejecuta `npm ci` y `npm run dev`. Al iniciar, Sequelize conecta y sincroniza los modelos antes de aceptar solicitudes.
+3. Desde `front/`, ejecuta `npm ci` y `npm run dev`. En desarrollo, Vite envía automáticamente las solicitudes `/api/v1` al backend local en el puerto `1811`; no configures una URL `localhost` en el navegador.
 
-El servidor de PostgreSQL puede ser local, remoto o administrado por un proveedor. Docker Compose es solo una alternativa si quieres levantar servicios localmente; no se ha creado una base de datos ni es necesario instalar Docker para seguir.
+El servidor de PostgreSQL puede ser local, remoto o administrado por un proveedor.
 
-El frontend de Vite estará en `http://localhost:5173`; la API en `http://localhost:8003`. El proxy de desarrollo permite usar la misma API desde un navegador que accede al frontend mediante un túnel. `HOST` configura el origen adicional permitido por CORS; también se admite el origen local de Vite.
+El frontend de Vite estará en `http://localhost:5173`; la API en `http://localhost:1811`. El proxy de desarrollo permite usar la misma API desde un navegador que accede al frontend mediante un túnel. `HOST` configura el origen adicional permitido por CORS; también se admite el origen local de Vite.
 
-El archivo `front/.env` usa `/api/v1` en desarrollo y el proxy de Vite lo envía a `http://localhost:8003`. La compilación de producción usa `front/.env.production`, que define `https://diurtask.alfauzcat.com/api/v1`; Vite selecciona automáticamente el archivo según el modo de compilación.
+El archivo `front/.env` usa `/api/v1` en desarrollo y el proxy de Vite lo envía a `http://localhost:1811`. La compilación de producción usa `front/.env.production`, que define `https://diurtask.alfauzcat.com/api/v1`; Vite selecciona automáticamente el archivo según el modo de compilación.
 
 ## Ejecución en tus servidores
 
-El proyecto no inicia servicios, crea recursos en Firebase ni configura PM2. Para preparar el backend para tu proceso de despliegue, en Ubuntu instala dependencias, configura sus variables de entorno, compila con `npm run build` y aplica las migraciones con `npm run db:migrate:deploy`. El punto de entrada compilado es `backend/dist/server.js`, que puedes iniciar con PM2 según la configuración que tú elijas.
+El proyecto no inicia servicios, crea recursos en Firebase ni configura PM2. Para preparar el backend para tu proceso de despliegue, en Ubuntu instala dependencias, configura sus variables de entorno y compila con `npm run build`. El punto de entrada compilado es `backend/dist/server.js`; al iniciarlo con PM2, autenticará PostgreSQL y sincronizará los modelos antes de aceptar solicitudes.
 
-El frontend produce sus archivos estáticos con `npm run build` en `front/` (salida en `front/dist`). La publicación en Firebase y sus ajustes quedan a tu cargo. La API necesita la URL pública final del frontend en `CORS_ORIGINS`; usa cookies seguras y HTTPS en producción. La documentación interactiva de la API está en `https://diurtask.alfauzcat.com/api/docs`.
+El frontend produce sus archivos estáticos con `npm run build` en `front/` (salida en `front/dist`). La publicación en Firebase y sus ajustes quedan a tu cargo. Configura el origen exacto del frontend en `CORS_ORIGINS` o `FRONTEND_ORIGINS` (separados por comas si hay varios); `https://diur-task.web.app` ya está permitido. Tras cambiar estas variables o el backend, reinicia/republica la API. Usa cookies seguras y HTTPS en producción. La documentación interactiva de la API está en `https://diurtask.alfauzcat.com/api/docs`.
 
-La recuperación de contraseña envía un enlace por SMTP. Configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` y, si el servidor requiere autenticación, `SMTP_USER` y `SMTP_PASSWORD`; si no se configuran, la API responde explícitamente que la función no está habilitada.
+La recuperación de contraseña envía un enlace por Gmail SMTP o por un servidor SMTP alternativo. Para Gmail, configura `G_NAME` y `G_PASSWORD` con una contraseña de aplicación; nunca guardes credenciales reales en el repositorio. Alternativamente, configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` y, si hace falta, `SMTP_USER` y `SMTP_PASSWORD`. Las variables `AWS_*` quedan reservadas para una futura integración; la carga de archivos a S3 no está implementada.
 
 ## Interfaz principal
 
@@ -106,7 +105,7 @@ Las secciones privadas requieren iniciar sesión. Tus registros pertenecen a tu 
 - `cd backend; npm run build`
 - `cd backend; npm run format:check`
 - `cd backend; npm run test:typecheck`
-- `cd backend; npm test` (las pruebas de integración requieren PostgreSQL accesible, migraciones aplicadas y variables de `backend/.env` configuradas).
+- `cd backend; npm test` (las pruebas de integración requieren PostgreSQL accesible y variables de `backend/.env` configuradas).
 - `cd front; npm run build`
 - `cd front; npm run format:check`
 
@@ -135,22 +134,19 @@ Pruebe restauraciones periódicamente y restrinja permisos de archivo. No guarde
 ### Preparación de producción
 
 1. Configure `backend/.env` con PostgreSQL real, secretos únicos, HTTPS, CORS exacto y `NODE_ENV=production`.
-2. Aplique `cd backend && npm ci && npm run build && npm run db:migrate:deploy`.
+2. Aplique `cd backend && npm ci && npm run build`.
 3. Inicie `cd backend && pm2 start dist/server.js --name diur-task-api`.
 4. Termine TLS en el proxy inverso y configure `TRUST_PROXY_HOPS`.
 5. Compile `cd front && npm ci && npm run build` y publique `front/dist` en Firebase Hosting.
-
-Docker Compose es opcional y no ha sido iniciado ni desplegado por el asistente.
 
 ## Estado final
 
 Estado implementado:
 
-- Backend Express/pg con autenticación, sesiones, mensajes, preferencias, informes y sincronización registrada.
+- Backend Express/Sequelize con autenticación, sesiones, mensajes, preferencias, informes y sincronización registrada.
 - Frontend React/Vite con navegación, PWA, Dexie, comunicaciones, informes, exportación y asistente IA preparado.
 - Exportación CSV/JSON y impresión/PDF mediante el navegador.
-- Docker Compose preparado pero no ejecutado porque Docker no está instalado en el entorno actual.
-- PostgreSQL no fue creado ni desplegado; las migraciones no fueron aplicadas contra una base real.
+- PostgreSQL no fue creado ni desplegado; la conexión y sincronización requieren una base PostgreSQL configurada.
 - El proveedor IA no está configurado y no se efectuaron llamadas externas.
 - La sincronización offline registra operaciones y conflictos; la aplicación completa de cambios locales en entidades reales requiere PostgreSQL y una pasada final de integración.
 

@@ -31,7 +31,7 @@ export default defineConfig(({ command }) => ({
   server: {
     proxy: {
       "/api/v1": {
-        target: "http://localhost:8003",
+        target: "http://localhost:1811",
         changeOrigin: true,
         headers: { origin: "http://localhost:5173" },
       },

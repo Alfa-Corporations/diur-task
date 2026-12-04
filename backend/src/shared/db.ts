@@ -1,40 +1,79 @@
-import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { randomUUID } from "node:crypto";
-import { env } from "../config/env.js";
+import {
+  literal,
+  type Model,
+  type ModelStatic,
+  type Transaction,
+  type WhereOptions,
+} from "sequelize";
+import type { QueryResultRow } from "pg";
+import database from "../utils/database.js";
+import { models, type TableName } from "../models/index.js";
 
-export const pool = new Pool({
-  host: env.DB_HOST,
-  port: env.DB_PORT,
-  database: env.DB_NAME,
-  user: env.DB_USER,
-  password: env.DB_PASSWORD,
-});
+export { database };
 
-/** Ejecuta una consulta PostgreSQL sobre el pool compartido. */
-export const query = <T extends QueryResultRow = QueryResultRow>(
+interface QueryResult<T extends QueryResultRow> {
+  rows: T[];
+  rowCount: number;
+}
+
+interface TransactionClient {
+  query<T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ): Promise<QueryResult<T>>;
+}
+
+const getModel = (table: string): ModelStatic<Model> => {
+  if (!(table in models)) throw new Error(`Unknown database model: ${table}`);
+  return models[table as TableName] as ModelStatic<Model>;
+};
+
+const executeQuery = async <T extends QueryResultRow>(
   text: string,
   values: unknown[] = [],
-) => pool.query<T>(text, values);
-
-/** Ejecuta una operación dentro de una transacción PostgreSQL con rollback seguro. */
-export const withTransaction = async <T>(
-  callback: (client: PoolClient) => Promise<T>,
-): Promise<T> => {
-  const client = await pool.connect();
+  transaction?: Transaction,
+): Promise<QueryResult<T>> => {
   try {
-    await client.query("BEGIN");
-    const result = await callback(client);
-    await client.query("COMMIT");
-    return result;
+    const [result, metadata] = await database.query(text, {
+      bind: values,
+      ...(transaction ? { transaction } : {}),
+    });
+    const rows = Array.isArray(result) ? (result as T[]) : [];
+    const affectedRows =
+      typeof metadata === "object" &&
+      metadata !== null &&
+      "rowCount" in metadata &&
+      typeof metadata.rowCount === "number"
+        ? metadata.rowCount
+        : rows.length;
+    return { rows, rowCount: affectedRows };
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (typeof error === "object" && error !== null && "original" in error) {
+      throw error.original;
+    }
     throw error;
-  } finally {
-    client.release();
   }
 };
 
-/** Valida y convierte un nombre de columna o tabla en un identificador SQL seguro. */
+/** Executes a parameterized PostgreSQL query through Sequelize. */
+export const query = <T extends QueryResultRow = QueryResultRow>(
+  text: string,
+  values: unknown[] = [],
+) => executeQuery<T>(text, values);
+
+/** Executes a group of PostgreSQL queries in one Sequelize transaction. */
+export const withTransaction = async <T>(
+  callback: (client: TransactionClient) => Promise<T>,
+): Promise<T> =>
+  database.transaction((transaction) =>
+    callback({
+      query: <Row extends QueryResultRow = QueryResultRow>(text: string, values: unknown[] = []) =>
+        executeQuery<Row>(text, values, transaction),
+    }),
+  );
+
+/** Validates a SQL identifier used by increment expressions. */
 const quoteIdentifier = (identifier: string): string => {
   if (!/^[A-Za-z][A-Za-z0-9]*$/.test(identifier)) {
     throw new Error(`Invalid SQL identifier: ${identifier}`);
@@ -62,7 +101,7 @@ const updatedAtTables = new Set([
   "NotificationPreference",
 ]);
 
-/** Inserta una fila y genera identificadores y campos de auditoría según corresponda. */
+/** Creates a model instance and generates IDs and audit timestamps where needed. */
 export const insertRow = async <T extends QueryResultRow>(
   table: string,
   data: Record<string, unknown>,
@@ -74,38 +113,22 @@ export const insertRow = async <T extends QueryResultRow>(
       ...data,
     }).filter(([, value]) => value !== undefined),
   );
-  const columns = Object.keys(fields);
-  const values = Object.values(fields);
-  const result = await query<T>(
-    `INSERT INTO ${quoteIdentifier(table)} (${columns.map(quoteIdentifier).join(", ")}) VALUES (${values.map((_, index) => `$${index + 1}`).join(", ")}) RETURNING *`,
-    values,
-  );
-  return result.rows[0]!;
+  const created = await getModel(table).create(fields);
+  return created.get({ plain: true }) as T;
 };
 
-/** Elimina filas que cumplen las condiciones proporcionadas. */
+/** Deletes rows matching the supplied conditions. */
 export const deleteRows = async (
   table: string,
   where: Record<string, unknown>,
 ): Promise<number> => {
-  const values: unknown[] = [];
-  /** Implementa la operación local denominada conditions. */
-  const conditions = Object.entries(where).map(([column, value]) => {
-    if (value === null) return `${quoteIdentifier(column)} IS NULL`;
-    values.push(value);
-    return `${quoteIdentifier(column)} = $${values.length}`;
-  });
-  if (conditions.length === 0) {
+  if (Object.keys(where).length === 0) {
     throw new Error("A delete must include a WHERE condition");
   }
-  const result = await query(
-    `DELETE FROM ${quoteIdentifier(table)} WHERE ${conditions.join(" AND ")} RETURNING "id"`,
-    values,
-  );
-  return result.rowCount ?? 0;
+  return getModel(table).destroy({ where: where as WhereOptions });
 };
 
-/** Actualiza una fila existente y puede ajustar campos incrementales o de auditoría. */
+/** Updates a model instance and returns the first updated row if one matched. */
 export const updateRow = async <T extends QueryResultRow>(
   table: string,
   data: Record<string, unknown>,
@@ -113,36 +136,26 @@ export const updateRow = async <T extends QueryResultRow>(
   touchUpdatedAt = true,
   incrementFields: string[] = [],
 ): Promise<T | undefined> => {
-  /** Implementa la operación local denominada fields. */
-  const fields = Object.entries(data).filter(([, value]) => value !== undefined);
-  if (fields.length === 0) {
+  const updates = Object.fromEntries(
+    Object.entries(data).filter(([, value]) => value !== undefined),
+  );
+  if (Object.keys(updates).length === 0 && incrementFields.length === 0) {
     throw new Error("An update must include at least one field");
   }
-
-  const values: unknown[] = [];
-  /** Implementa la operación local denominada assignments. */
-  const assignments = fields.map(([column, value]) => {
-    values.push(value);
-    return `${quoteIdentifier(column)} = $${values.length}`;
-  });
-  if (touchUpdatedAt && !fields.some(([column]) => column === "updatedAt")) {
-    assignments.push('"updatedAt" = CURRENT_TIMESTAMP');
-  }
-  for (const column of incrementFields) {
-    assignments.push(`${quoteIdentifier(column)} = ${quoteIdentifier(column)} + 1`);
-  }
-  /** Implementa la operación local denominada conditions. */
-  const conditions = Object.entries(where).map(([column, value]) => {
-    if (value === null) return `${quoteIdentifier(column)} IS NULL`;
-    values.push(value);
-    return `${quoteIdentifier(column)} = $${values.length}`;
-  });
-  if (conditions.length === 0) {
+  if (Object.keys(where).length === 0) {
     throw new Error("An update must include a WHERE condition");
   }
-  const result = await query<T>(
-    `UPDATE ${quoteIdentifier(table)} SET ${assignments.join(", ")} WHERE ${conditions.join(" AND ")} RETURNING *`,
-    values,
-  );
-  return result.rows[0];
+
+  if (touchUpdatedAt && updatedAtTables.has(table) && !("updatedAt" in updates)) {
+    updates.updatedAt = new Date();
+  }
+  for (const column of incrementFields) {
+    updates[column] = literal(`${quoteIdentifier(column)} + 1`);
+  }
+
+  const [, updated] = await getModel(table).update(updates, {
+    where: where as WhereOptions,
+    returning: true,
+  });
+  return updated[0]?.get({ plain: true }) as T | undefined;
 };

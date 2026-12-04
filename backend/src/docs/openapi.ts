@@ -1320,7 +1320,7 @@ export const openApiDocument = {
       "API REST de DIUR TASK. Las respuestas exitosas usan el envoltorio { data }, salvo respuestas 204. Los errores usan { error: { code, message, details? } }. Las sesiones se autentican mediante cookies HttpOnly; los datos privados se limitan a la cuenta autenticada.",
   },
   servers: [
-    { url: "http://localhost:8003", description: "Backend local" },
+    { url: "http://localhost:1811", description: "Backend local" },
     { url: "https://diurtask.alfauzcat.com", description: "Producción" },
   ],
   tags: [

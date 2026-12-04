@@ -10,7 +10,7 @@ const envSchema = z
     DB_PASSWORD: z.string(),
     DB_PORT: z.coerce.number().int().positive(),
     DB_USER: z.string().min(1),
-    PORT: z.coerce.number().int().positive().default(8003),
+    PORT: z.coerce.number().int().positive().default(1811),
     HOST: z.string().url(),
     SECRET_KEY: z.string().min(16),
     ACCESS_TOKEN_TTL: z.enum(["5m", "10m", "15m"]).default("15m"),
@@ -30,6 +30,12 @@ const envSchema = z
     ),
     SMTP_USER: z.string().optional().default(""),
     SMTP_PASSWORD: z.string().optional().default(""),
+    G_NAME: z.union([z.string().email(), z.literal("")]).default(""),
+    G_PASSWORD: z.string().optional().default(""),
+    AWS_ACCESS_KEY_ID: z.string().optional().default(""),
+    AWS_SECRET_ACCESS_KEY: z.string().optional().default(""),
+    AWS_BUCKET_NAME: z.string().optional().default(""),
+    AWS_REGION: z.string().default("us-east-1"),
     SMTP_FROM: z.preprocess(
       (value) => (value === "" ? undefined : value),
       z.string().email().optional(),
@@ -41,6 +47,13 @@ const envSchema = z
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(3).default(0),
   })
   .superRefine((config, context) => {
+    if (Boolean(config.G_NAME) !== Boolean(config.G_PASSWORD)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["G_PASSWORD"],
+        message: "Configure both G_NAME and G_PASSWORD to enable Gmail",
+      });
+    }
     if (config.COOKIE_SAME_SITE === "none" && !config.COOKIE_SECURE) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -84,11 +97,20 @@ if (!parsedEnv.success) {
 }
 
 export const env = parsedEnv.data;
+export const emailConfigured = Boolean(
+  (env.G_NAME && env.G_PASSWORD) || (env.SMTP_HOST && env.SMTP_PORT && env.SMTP_FROM),
+);
 export const jwtAccessSecret = createHmac("sha256", env.SECRET_KEY)
   .update("diur-task:access-token")
   .digest("hex");
 export const corsOrigins = new Set(
-  [env.HOST, "http://localhost:5173","https://diur-task.web.app", ...(env.CORS_ORIGINS ?? "").split(",")]
+  [
+    env.HOST,
+    "http://localhost:5173",
+    "https://diur-task.web.app",
+    ...(env.CORS_ORIGINS ?? "").split(","),
+    ...env.FRONTEND_ORIGINS.split(","),
+  ]
     .map((origin) => origin.trim())
     .filter(Boolean),
 );

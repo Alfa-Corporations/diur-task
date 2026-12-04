@@ -11,9 +11,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"*.{json,js,ts}\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"*.{json,js,ts}\"",
     "test": "vitest run",
-    "test:typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "db:migrate:dev": "tsx src/scripts/migrate.ts",
-    "db:migrate:deploy": "node dist/scripts/migrate.js"
+    "test:typecheck": "tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
     "argon2": "^0.41.1",
@@ -27,6 +25,8 @@
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.7",
     "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
@@ -51,6 +51,7 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "effect": "^3.22.5"
+    "effect": "^3.22.5",
+    "uuid": "^11.1.1"
   }
 }

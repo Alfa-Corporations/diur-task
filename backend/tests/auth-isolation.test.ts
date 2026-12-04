@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { app } from "../src/app.js";
-import { pool, query } from "../src/shared/db.js";
+import { database, query } from "../src/shared/db.js";
 
 describe("private task ownership", () => {
   const suffix = randomUUID();
@@ -75,7 +75,7 @@ describe("private task ownership", () => {
         [firstEmail, secondEmail],
       ]);
     }
-    await pool.end();
+    await database.close();
   });
 
   it("rotates refresh tokens and rejects reuse", async () => {

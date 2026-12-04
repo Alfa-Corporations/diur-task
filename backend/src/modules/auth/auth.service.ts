@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from "node:crypt
 import argon2 from "argon2";
 import jwt from "jsonwebtoken";
 import type { QueryResultRow } from "pg";
-import { env, jwtAccessSecret } from "../../config/env.js";
+import { emailConfigured, env, jwtAccessSecret } from "../../config/env.js";
 import { AppError } from "../../shared/errors.js";
 import { sendPasswordResetEmail } from "../../shared/mail.js";
 import { query, withTransaction } from "../../shared/db.js";
@@ -235,7 +235,7 @@ export const createPasswordResetToken = async (userId: string) => {
 
 /** Solicita el envío seguro de un enlace de restablecimiento si existe la cuenta. */
 export const requestPasswordReset = async (email: string): Promise<void> => {
-  if (!env.SMTP_HOST || !env.SMTP_PORT || !env.SMTP_FROM) {
+  if (!emailConfigured) {
     throw new AppError(503, "Password recovery email is not configured", "EMAIL_NOT_CONFIGURED");
   }
 

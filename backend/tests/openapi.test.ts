@@ -1,15 +1,32 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { app } from "../src/app.js";
+
+const frontendOrigin = "https://frontend-origin.example.test";
+process.env.FRONTEND_ORIGINS = [process.env.FRONTEND_ORIGINS, frontendOrigin]
+  .filter(Boolean)
+  .join(",");
+const { app } = await import("../src/app.js");
 
 describe("OpenAPI documentation", () => {
+  it("allows preflight requests from configured frontend origins", async () => {
+    const response = await request(app)
+      .options("/api/v1/auth/register")
+      .set("Origin", frontendOrigin)
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type")
+      .expect(204);
+
+    expect(response.headers["access-control-allow-origin"]).toBe(frontendOrigin);
+    expect(response.headers["access-control-allow-credentials"]).toBe("true");
+  });
+
   it("serves the API specification with production and development servers", async () => {
     const response = await request(app).get("/api/openapi.json").expect(200);
 
     expect(response.body.openapi).toBe("3.0.3");
     expect(response.body.servers).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ url: "http://localhost:8003" }),
+        expect.objectContaining({ url: "http://localhost:1811" }),
         expect.objectContaining({ url: "https://diurtask.alfauzcat.com" }),
       ]),
     );
