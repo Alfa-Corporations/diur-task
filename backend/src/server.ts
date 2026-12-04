@@ -23,12 +23,25 @@ const start = async () => {
     console.info(`DIUR TASK API listening on port ${env.PORT}`);
   });
 
+  let shuttingDown = false;
   const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     console.info(`${signal} received; shutting down`);
     server.close(async (error) => {
-      await database.close();
-      if (error) {
+      const alreadyClosed =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "ERR_SERVER_NOT_RUNNING";
+      if (error && !alreadyClosed) {
         console.error("HTTP server shutdown failed", error);
+        process.exitCode = 1;
+      }
+      try {
+        await database.close();
+      } catch (closeError) {
+        console.error("Database shutdown failed", closeError);
         process.exitCode = 1;
       }
     });

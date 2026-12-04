@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import { env } from "../config/env.js";
 import { AppError } from "../shared/errors.js";
 
 export const errorHandler: ErrorRequestHandler = (error, _request, response, next) => {
@@ -21,8 +22,19 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, nex
     return;
   }
 
+  const errorMetadata =
+    typeof error === "object" && error !== null ? (error as Record<string, unknown>) : {};
+  const safeDatabaseDetails = ["code", "table", "column", "constraint"].reduce<
+    Record<string, string>
+  >((details, key) => {
+    const value = errorMetadata[key];
+    if (typeof value === "string") details[key] = value;
+    return details;
+  }, {});
   console.error("Unhandled request error", {
     name: error instanceof Error ? error.name : "UnknownError",
+    ...safeDatabaseDetails,
+    ...(env.NODE_ENV !== "production" && error instanceof Error ? { stack: error.stack } : {}),
   });
   response.status(500).json({
     error: { code: "INTERNAL_SERVER_ERROR", message: "Internal server error" },
