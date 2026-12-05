@@ -8,6 +8,17 @@ process.env.FRONTEND_ORIGINS = [process.env.FRONTEND_ORIGINS, frontendOrigin]
 const { app } = await import("../src/app.js");
 
 describe("OpenAPI documentation", () => {
+  it("does not grant credentialed CORS access to unconfigured origins", async () => {
+    const response = await request(app)
+      .options("/api/v1/auth/register")
+      .set("Origin", "https://untrusted-origin.example.test")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type")
+      .expect(403);
+
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
   it("allows preflight requests from configured frontend origins", async () => {
     const response = await request(app)
       .options("/api/v1/auth/register")

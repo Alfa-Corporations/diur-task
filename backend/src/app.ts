@@ -2,7 +2,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
-//import { corsOrigins } from "./config/env.js";
+import { corsOrigins } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { originGuard } from "./middleware/origin-guard.js";
 import { requestLogger } from "./middleware/request-logger.js";
@@ -36,15 +36,11 @@ app.use(requestLogger);
 app.use(helmet());
 app.use(
   cors({
-    origin: true,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Authorization', 'Content-Type'],
-}/**{
-    credentials: true,
-    //Valida el origen CORS de la petición.
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type"],
     origin: (origin, callback) => callback(null, !origin || corsOrigins.has(origin)),
-  }**/),
+  }),
 );
 app.use(originGuard);
 app.use(express.json({ limit: "16kb" }));

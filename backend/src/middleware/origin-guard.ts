@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import { AppError } from "../shared/errors.js";
 import { corsOrigins } from "../config/env.js";
 
-const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
+const safeMethods = new Set(["GET", "HEAD"]);
 
 export const originGuard: RequestHandler = (request, _response, next) => {
   const origin = request.get("origin");
