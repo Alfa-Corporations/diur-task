@@ -106,8 +106,8 @@ export const jwtAccessSecret = createHmac("sha256", env.SECRET_KEY)
 export const corsOrigins = new Set(
   [
     env.HOST,
-    "http://localhost:5173",
     "https://diur-task.web.app",
+    "http://localhost:5173",
     ...(env.CORS_ORIGINS ?? "").split(","),
     ...env.FRONTEND_ORIGINS.split(","),
   ]
