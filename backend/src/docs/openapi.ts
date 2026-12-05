@@ -1322,9 +1322,16 @@ export const openApiDocument = {
       "API REST de DIUR TASK. Las respuestas exitosas usan el envoltorio { data }, salvo respuestas 204. Los errores usan { error: { code, message, details? } }. Las sesiones se autentican mediante cookies HttpOnly; los datos privados se limitan a la cuenta autenticada.",
   },
   servers: [
-  { url: `http://localhost:${env.PORT}`, description: "Backend local" },
-  { url: "https://diurtask.alfauzcat.com", description: "Producción" },
-],
+    ...(process.env.NODE_ENV === "production"
+      ? [
+          { url: "https://diurtask.alfauzcat.com", description: "Producción" },
+          { url: `http://localhost:${env.PORT ?? 3004}`, description: "Backend local" },
+        ]
+      : [
+          { url: `http://localhost:${env.PORT ?? 3004}`, description: "Backend local" },
+          { url: "https://diurtask.alfauzcat.com", description: "Producción" },
+        ]),
+  ],
   tags: [
     { name: "Sistema", description: "Disponibilidad del servidor." },
     {

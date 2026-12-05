@@ -70,7 +70,7 @@ export const register = async (input: CredentialsInput) => {
     const {
       rows: [user],
     } = await query<UserRow>(
-      `INSERT INTO "User" ("id", "email", "passwordHash", "updatedAt") VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+      `INSERT INTO "User" ("id", "email", "passwordHash", "createdAt", "updatedAt") VALUES ($1, $2, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
        RETURNING "id", "email", "passwordHash", "displayName", "createdAt"`,
       [randomUUID(), email, passwordHash],
     );
