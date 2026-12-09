@@ -21,6 +21,7 @@ import {
   Activity,
   NotebookPen,
   BarChart3,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -83,6 +84,10 @@ export const navigation: NavSection[] = [
       { label: "Perfil", to: "/profile", icon: UserRound },
       { label: "Sincronización", to: "/sincronizacion", icon: RefreshCw },
     ],
+  },
+  {
+    label: "Administración",
+    items: [{ label: "Plataforma", to: "/administracion", icon: ShieldCheck }],
   },
 ];
 

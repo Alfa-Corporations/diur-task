@@ -1,0 +1,10 @@
+const { Router } = require('express');
+const controller = require('../controllers/CalendarEvent.controller');
+const { authenticate } = require('../middlewares/auth.middleware');
+const router = Router();
+router.post('/calendar/events', authenticate, controller.create);
+router.get('/calendar/events/:id', authenticate, controller.get);
+router.get('/calendar/events', authenticate, controller.getAll);
+router.patch('/calendar/events/:id', authenticate, controller.update);
+router.delete('/calendar/events/:id', authenticate, controller.delete);
+module.exports = router;

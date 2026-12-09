@@ -1,0 +1,10 @@
+const { Router } = require('express');
+const controller = require('../controllers/ScriptureStudy.controller');
+const { authenticate } = require('../middlewares/auth.middleware');
+const router = Router();
+router.post('/personal/scripture', authenticate, controller.create);
+router.get('/personal/scripture/:id', authenticate, controller.get);
+router.get('/personal/scripture', authenticate, controller.getAll);
+router.patch('/personal/scripture/:id', authenticate, controller.update);
+router.delete('/personal/scripture/:id', authenticate, controller.delete);
+module.exports = router;

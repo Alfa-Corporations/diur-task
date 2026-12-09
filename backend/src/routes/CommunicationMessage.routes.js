@@ -1,0 +1,10 @@
+const { Router } = require('express');
+const controller = require('../controllers/CommunicationMessage.controller');
+const { authenticate } = require('../middlewares/auth.middleware');
+const router = Router();
+router.post('/communications/messages', authenticate, controller.create);
+router.get('/communications/messages/:id', authenticate, controller.get);
+router.get('/communications/messages', authenticate, controller.getAll);
+router.patch('/communications/messages/:id', authenticate, controller.update);
+router.delete('/communications/messages/:id', authenticate, controller.delete);
+module.exports = router;

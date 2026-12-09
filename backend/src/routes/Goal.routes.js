@@ -1,0 +1,10 @@
+const { Router } = require('express');
+const controller = require('../controllers/Goal.controller');
+const { authenticate } = require('../middlewares/auth.middleware');
+const router = Router();
+router.post('/goals', authenticate, controller.create);
+router.get('/goals/:id', authenticate, controller.get);
+router.get('/goals', authenticate, controller.getAll);
+router.patch('/goals/:id', authenticate, controller.update);
+router.delete('/goals/:id', authenticate, controller.delete);
+module.exports = router;

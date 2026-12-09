@@ -20,6 +20,7 @@ import { navigation, searchableRoutes } from "./navigation";
 import { getDashboardSummary } from "../features/dashboard/dashboard.api";
 import { synchronizeAccount } from "../lib/sync-service";
 import { countConflicts, countPendingOperations } from "../lib/offline-store";
+import { connectRealtime } from "../lib/realtime";
 
 type ThemeMode = "light" | "dark" | "auto";
 
@@ -67,6 +68,13 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
   }, [theme]);
 
   useEffect(() => {
+    return connectRealtime((event) => {
+      if (event.userId && event.userId !== user.id) return;
+      queryClient.invalidateQueries();
+    });
+  }, [queryClient, user.id]);
+
+  useEffect(() => {
     let active = true;
     /** Implementa la operación local denominada refreshStatus. */
     const refreshStatus = async () => {
@@ -101,9 +109,17 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
   }, [user.id]);
 
   /** Implementa la operación local denominada filteredRoutes. */
-  const filteredRoutes = searchableRoutes.filter((item) =>
-    item.label.toLowerCase().includes(search.trim().toLowerCase()),
+  const filteredRoutes = searchableRoutes.filter(
+    (item) =>
+      (user.isPlatformAdmin || item.to !== "/administracion") &&
+      item.label.toLowerCase().includes(search.trim().toLowerCase()),
   );
+  const visibleNavigation = navigation
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => user.isPlatformAdmin || item.to !== "/administracion"),
+    }))
+    .filter((section) => section.items.length > 0);
   /** Implementa la operación local denominada closeDrawer. */
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -135,7 +151,7 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
       </div>
 
       <nav className="sidebar-nav" aria-label="Navegación principal">
-        {navigation.map((section, sectionIndex) => (
+        {visibleNavigation.map((section, sectionIndex) => (
           <div className="nav-section" key={section.label ?? `main-${sectionIndex}`}>
             {section.label && !collapsed && <p>{section.label}</p>}
             {section.items.map((item) => {
@@ -358,6 +374,13 @@ export function AppShell({ children, user }: { children: ReactNode; user: User }
         </header>
 
         <main className="app-content">{children}</main>
+        <footer className="app-legal-footer">
+          <span>DIUR TASK es una herramienta independiente y no oficial.</span>
+          <nav aria-label="Información legal">
+            <Link to="/politica-de-privacidad">Privacidad</Link>
+            <Link to="/terminos-y-condiciones">Términos</Link>
+          </nav>
+        </footer>
       </div>
     </div>
   );

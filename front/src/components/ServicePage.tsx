@@ -16,6 +16,8 @@ export interface ServicePageProps<T> {
   getDeleteLabel: (item: T) => string;
   emptyText: string;
   addLabel?: string;
+  canEdit?: (item: T) => boolean;
+  canDelete?: (item: T) => boolean;
 }
 
 /** Renderiza una sección de registros con búsqueda, creación y eliminación. */
@@ -33,6 +35,8 @@ export function ServicePage<T extends { id: string }>({
   getDeleteLabel,
   emptyText,
   addLabel = "Agregar",
+  canEdit = () => true,
+  canDelete = () => true,
 }: ServicePageProps<T>) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<T | null | undefined>(undefined);
@@ -83,17 +87,21 @@ export function ServicePage<T extends { id: string }>({
               <Card.Body>
                 {renderItem(item)}
                 <div className="record-actions">
-                  <Button variant="outline-secondary" size="sm" onClick={() => setEditing(item)}>
-                    Editar
-                  </Button>
-                  <Button
-                    variant="outline-danger"
-                    size="sm"
-                    aria-label={`Eliminar ${getDeleteLabel(item)}`}
-                    onClick={() => onDelete(item)}
-                  >
-                    <Trash2 size={14} />
-                  </Button>
+                  {canEdit(item) && (
+                    <Button variant="outline-secondary" size="sm" onClick={() => setEditing(item)}>
+                      Editar
+                    </Button>
+                  )}
+                  {canDelete(item) && (
+                    <Button
+                      variant="outline-danger"
+                      size="sm"
+                      aria-label={`Eliminar ${getDeleteLabel(item)}`}
+                      onClick={() => onDelete(item)}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  )}
                 </div>
               </Card.Body>
             </Card>

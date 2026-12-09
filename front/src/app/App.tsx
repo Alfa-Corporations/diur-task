@@ -20,6 +20,8 @@ import { ReportsPage } from "../pages/ReportsPage";
 import { AIAssistantPage } from "../pages/AIAssistantPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { AsistentCount } from "../pages/AsistentCount";
+import { PlatformAdminPage } from "../pages/PlatformAdminPage";
+import { LegalPage } from "../pages/LegalPage";
 
 /** Configura las rutas principales de la aplicación. */
 export function App() {
@@ -27,12 +29,15 @@ export function App() {
     <Routes>
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route path="/politica-de-privacidad" element={<LegalPage document="privacy" />} />
+      <Route path="/terminos-y-condiciones" element={<LegalPage document="terms" />} />
       <Route path="/forgot-password" element={<PasswordRecoveryPage mode="request" />} />
       <Route path="/reset-password" element={<PasswordRecoveryPage mode="reset" />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AuthenticatedShell />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/administracion" element={<PlatformAdminPage />} />
           <Route path="/configuracion" element={<SettingsPage />} />
           <Route path="/sincronizacion" element={<PlaceholderPage title="Sincronización" />} />
           <Route path="/mi-dia" element={<TasksPage />} />

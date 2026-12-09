@@ -1,0 +1,10 @@
+const { Router } = require('express');
+const controller = require('../controllers/LibraryItem.controller');
+const { authenticate } = require('../middlewares/auth.middleware');
+const router = Router();
+router.post('/personal/library', authenticate, controller.create);
+router.get('/personal/library/:id', authenticate, controller.get);
+router.get('/personal/library', authenticate, controller.getAll);
+router.patch('/personal/library/:id', authenticate, controller.update);
+router.delete('/personal/library/:id', authenticate, controller.delete);
+module.exports = router;

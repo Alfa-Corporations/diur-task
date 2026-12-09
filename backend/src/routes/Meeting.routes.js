@@ -1,0 +1,15 @@
+const { Router } = require('express');
+const controller = require('../controllers/Meeting.controller');
+const { authenticate } = require('../middlewares/auth.middleware');
+const router = Router();
+router.post('/meetings', authenticate, controller.create);
+router.get('/meetings/:id/shareable-users', authenticate, controller.getShareableUsers);
+router.get('/meetings/:id/shares', authenticate, controller.getShares);
+router.post('/meetings/:id/shares', authenticate, controller.share);
+router.delete('/meetings/:id/shares/:userId', authenticate, controller.revokeShare);
+router.get('/meetings/:id', authenticate, controller.get);
+router.get('/meetings', authenticate, controller.getAll);
+router.patch('/meetings/:id', authenticate, controller.update);
+router.put('/meetings/:id', authenticate, controller.update);
+router.delete('/meetings/:id', authenticate, controller.delete);
+module.exports = router;

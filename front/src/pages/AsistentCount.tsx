@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../lib/api";
 import { Button, Card } from "react-bootstrap";
 import { Minus, Plus, RotateCcw, UsersRound } from "lucide-react";
 
@@ -12,8 +13,20 @@ import { Minus, Plus, RotateCcw, UsersRound } from "lucide-react";
  * @returns Pantalla React con controles para aumentar, disminuir y reiniciar
  * el número de personas presentes.
  */
+/** Ejecuta la operacion local de AsistentCount y documenta su uso en el proyecto. */
 export function AsistentCount() {
-  const [count, setCount] = useState(0);
+  const queryClient = useQueryClient();
+  const attendanceQuery = useQuery({
+    queryKey: ["attendance", "count"],
+    queryFn: async () =>
+      (await api.get<{ data: { count: number } }>("/attendance/count")).data.data.count,
+  });
+  const count = attendanceQuery.data ?? 0;
+  const updateCount = useMutation({
+    mutationFn: (nextCount: number) =>
+      api.put<{ data: { count: number } }>("/attendance/count", { count: nextCount }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attendance", "count"] }),
+  });
 
   /**
    * Incrementa la asistencia en una persona.
@@ -23,8 +36,9 @@ export function AsistentCount() {
    *
    * @returns void
    */
+  /** Ejecuta la operacion local de increaseCount y documenta su uso en el proyecto. */
   const increaseCount = () => {
-    setCount((current) => current + 1);
+    updateCount.mutate(count + 1);
   };
 
   /**
@@ -34,8 +48,9 @@ export function AsistentCount() {
    *
    * @returns void
    */
+  /** Ejecuta la operacion local de decreaseCount y documenta su uso en el proyecto. */
   const decreaseCount = () => {
-    setCount((current) => Math.max(0, current - 1));
+    updateCount.mutate(Math.max(0, count - 1));
   };
 
   /**
@@ -45,8 +60,9 @@ export function AsistentCount() {
    *
    * @returns void
    */
+  /** Actualiza o modifica el estado gestionado por resetCount. */
   const resetCount = () => {
-    setCount(0);
+    updateCount.mutate(0);
   };
 
   return (

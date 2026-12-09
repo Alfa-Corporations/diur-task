@@ -5,6 +5,10 @@ export interface User {
   email: string;
   displayName: string | null;
   createdAt: string;
+  calling?: string | null;
+  unitId?: string | null;
+  isPlatformAdmin?: boolean;
+  membershipStatus?: "PENDING" | "APPROVED" | "REJECTED";
 }
 
 interface UserResponse {
@@ -15,6 +19,51 @@ export interface Credentials {
   email: string;
   password: string;
 }
+
+export interface RegistrationInput extends Credentials {
+  calling: string;
+  unitId: string;
+}
+
+export interface OrganizationUnitOption {
+  id: string;
+  name: string;
+  type: "STAKE" | "DISTRICT" | "WARD" | "BRANCH";
+  parentId: string | null;
+}
+
+export type CallingLevel =
+  "GENERAL" | "AREA" | "STAKE" | "DISTRICT" | "WARD" | "BRANCH" | "MISSION" | "TEMPLE";
+
+export interface CallingOption {
+  id: string;
+  name: string;
+  level: CallingLevel;
+  isActive: boolean;
+}
+
+export const callingLevelLabels: Record<CallingLevel, string> = {
+  GENERAL: "General",
+  AREA: "Área",
+  STAKE: "Estaca",
+  DISTRICT: "Distrito",
+  WARD: "Barrio",
+  BRANCH: "Rama",
+  MISSION: "Misión",
+  TEMPLE: "Templo",
+};
+
+/** Obtiene las unidades activas que un nuevo miembro puede elegir al registrarse. */
+export const getActiveUnits = async (): Promise<OrganizationUnitOption[]> => {
+  const response = await api.get<{ data: { units: OrganizationUnitOption[] } }>("/units/active");
+  return response.data.data.units;
+};
+
+/** Obtiene los llamamientos activos del catálogo público de registro. */
+export const getActiveCallings = async (): Promise<CallingOption[]> => {
+  const response = await api.get<{ data: { callings: CallingOption[] } }>("/callings/active");
+  return response.data.data.callings;
+};
 
 /** Obtiene o calcula el valor asociado a currentuser. */
 export const getCurrentUser = async (): Promise<User> => {
@@ -29,9 +78,8 @@ export const signIn = async (credentials: Credentials): Promise<User> => {
 };
 
 /** Implementa la operación local denominada signUp. */
-export const signUp = async (credentials: Credentials): Promise<User> => {
-  await api.post("/auth/register", credentials);
-  return signIn(credentials);
+export const signUp = async (input: RegistrationInput): Promise<void> => {
+  await api.post("/auth/register", input);
 };
 
 /** Implementa la operación local denominada signOut. */

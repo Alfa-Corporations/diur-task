@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CSSProperties } from "react";
-import { Alert, Card, ProgressBar } from "react-bootstrap";
+import { Alert, Button, Card, ProgressBar } from "react-bootstrap";
 import {
   CalendarDays,
   Check,
@@ -8,6 +9,8 @@ import {
   Clock3,
   Inbox,
   Plus,
+  Share2,
+  ShieldCheck,
   Sparkles,
   Target,
   UsersRound,
@@ -17,6 +20,7 @@ import { getDashboardSummary } from "../features/dashboard/dashboard.api";
 import { getCurrentUser } from "../features/auth/auth.api";
 import { currentUserQueryKey } from "../features/auth/auth.keys";
 import { api } from "../lib/api";
+import { IndependenceNotice } from "../components/IndependenceNotice";
 
 /** Formatea date para su presentación. */
 const formatDate = (value: string) =>
@@ -38,6 +42,10 @@ export function DashboardPage() {
     queryFn: getDashboardSummary,
   });
   const user = userQuery.data;
+  const [inviteFeedback, setInviteFeedback] = useState<{
+    variant: "success" | "danger";
+    message: string;
+  } | null>(null);
   const summary = dashboardQuery.data;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
@@ -56,6 +64,31 @@ export function DashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["dashboard", "summary"] });
     },
   });
+  const inviteFriend = async () => {
+    const url = window.location.origin;
+    const text =
+      "Te invito a conocer DIUR TASK, una agenda administrativa personal e independiente para organizar el servicio.";
+    setInviteFeedback(null);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "DIUR TASK", text, url });
+        setInviteFeedback({ variant: "success", message: "Invitación compartida." });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setInviteFeedback({ variant: "success", message: "Enlace de invitación copiado." });
+    } catch {
+      setInviteFeedback({
+        variant: "danger",
+        message: "No se pudo copiar automáticamente. Puedes compartir esta dirección:",
+      });
+    }
+  };
 
   return (
     <div className="content-page dashboard-page">
@@ -78,6 +111,54 @@ export function DashboardPage() {
           No se pudo cargar el resumen. Comprueba la conexión con el servidor.
         </Alert>
       )}
+      <IndependenceNotice />
+
+      {user?.isPlatformAdmin && (
+        <Card className="dashboard-card mb-4">
+          <Card.Body className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div className="d-flex align-items-center gap-3">
+              <ShieldCheck size={26} aria-hidden="true" />
+              <div>
+                <h2 className="h5 mb-1">Gestión de la aplicación</h2>
+                <p className="mb-0 text-secondary">
+                  Administra unidades, miembros y solicitudes de acceso.
+                </p>
+              </div>
+            </div>
+            <Link
+              className="btn btn-outline-primary d-inline-flex align-items-center justify-content-center gap-2"
+              to="/administracion"
+            >
+              Gestionar plataforma
+            </Link>
+          </Card.Body>
+        </Card>
+      )}
+
+      <Card className="dashboard-card mb-4">
+        <Card.Body className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+          <div>
+            <h2 className="h5 mb-1">Invita a un amigo</h2>
+            <p className="mb-0 text-secondary">
+              Comparte DIUR TASK con alguien que también quiera organizar su servicio.
+            </p>
+          </div>
+          <Button
+            variant="outline-primary"
+            className="d-inline-flex align-items-center justify-content-center gap-2"
+            onClick={inviteFriend}
+          >
+            <Share2 size={17} aria-hidden="true" />
+            Compartir aplicación
+          </Button>
+          {inviteFeedback && (
+            <Alert variant={inviteFeedback.variant} className="mb-0">
+              {inviteFeedback.message}{" "}
+              {inviteFeedback.variant === "danger" && <code>{window.location.origin}</code>}
+            </Alert>
+          )}
+        </Card.Body>
+      </Card>
 
       {dashboardQuery.isPending ? (
         <DashboardSkeleton />

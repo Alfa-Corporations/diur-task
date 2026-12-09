@@ -18,6 +18,8 @@ export type TaskRecord = {
 
 export type MeetingRecord = {
   id: string;
+  userId: string;
+  category: "WARD_COUNCIL" | "BISHOPRIC" | "OTHER";
   title: string;
   description?: string | null;
   location?: string | null;
@@ -26,6 +28,57 @@ export type MeetingRecord = {
   durationMinutes: number;
   status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   participants?: Array<{ name: string; note?: string }>;
+  agenda?: MeetingAgenda;
+  isOwner: boolean;
+  sharePermission: "VIEW" | "EDIT" | null;
+  ownerName?: string | null;
+};
+
+export type MeetingShareUser = {
+  id: string;
+  displayName: string | null;
+  email: string;
+  calling: string | null;
+  unitId: string;
+  unit?: { name: string; type: string };
+};
+
+export type MeetingShareRecord = {
+  id: string;
+  userId: string;
+  permission: "VIEW" | "EDIT";
+  sharedWithUser: MeetingShareUser;
+};
+
+export type MeetingAgenda = {
+  councilPoints?: string[];
+  wardMatters?: string[];
+  sacramentMeeting?: {
+    wardName?: string;
+    date?: string;
+    time?: string;
+    presiding?: string;
+    conducting?: string;
+    welcome?: string;
+    openingHymn?: string;
+    openingPrayer?: string;
+    announcements?: string[];
+    wardBusiness?: string[];
+    newMemberConfirmations?: string;
+    sacramentHymn?: string;
+    sacramentBlessing?: string;
+    sacramentDistribution?: string;
+    speakers?: Array<{ name?: string; topic?: string; minutes?: string }>;
+    specialHymn?: string;
+    acknowledgments?: string[];
+    closingHymn?: string;
+    closingPrayer?: string;
+    postlude?: string;
+    attendance?: string;
+    endedAt?: string;
+    absentFamilies?: string[];
+    observations?: string;
+  };
 };
 
 export type AgreementRecord = {
@@ -74,6 +127,18 @@ export const serviceApi = {
     update: (id: string, input: Partial<MeetingRecord>) =>
       api.patch<{ data: { meeting: MeetingRecord } }>(`/meetings/${id}`, input),
     remove: (id: string) => api.delete(`/meetings/${id}`),
+    shareableUsers: async (id: string, search = "") =>
+      (await api.get<{ data: { users: MeetingShareUser[] } }>(
+        `/meetings/${id}/shareable-users`,
+        { params: search ? { search } : undefined },
+      )).data.data.users,
+    shares: async (id: string) =>
+      (await api.get<{ data: { shares: MeetingShareRecord[] } }>(`/meetings/${id}/shares`))
+        .data.data.shares,
+    share: (id: string, userId: string, permission: "VIEW" | "EDIT") =>
+      api.post(`/meetings/${id}/shares`, { userId, permission }),
+    revokeShare: (id: string, userId: string) =>
+      api.delete(`/meetings/${id}/shares/${userId}`),
   },
   agreements: {
     list: () => unwrap<AgreementRecord>("/agreements", "agreements"),

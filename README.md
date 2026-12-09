@@ -25,6 +25,10 @@ Consulte [`ROADMAP.md`](./ROADMAP.md) para el diseño, los módulos, las convenc
 
 El backend usa Sequelize y define sus tablas y relaciones en `backend/src/models/`. Al arrancar, autentica la conexión y ejecuta `sequelize.sync({ force: false })`: crea las tablas que falten sin borrar tablas existentes. No modifica automáticamente las columnas de tablas ya creadas; cualquier cambio en tablas existentes debe aplicarse de forma manual en PostgreSQL.
 
+Al iniciar, el backend ejecuta migraciones idempotentes para las columnas de membresía y reuniones en instalaciones existentes. Para crear el primer administrador de plataforma, configura `PLATFORM_ADMIN_EMAIL` y `PLATFORM_ADMIN_PASSWORD` (mínimo 12 caracteres; opcionalmente `PLATFORM_ADMIN_NAME`) en el entorno del backend y ejecuta `npm run seed:platform-admin` desde `backend/`. El script crea el administrador o actualiza el usuario indicado; no guardes estas credenciales en archivos versionados.
+
+El catálogo inicial de llamamientos se siembra automáticamente al iniciar el backend. También puedes ejecutar `npm run seed:callings` desde `backend/` para verificarlo o sembrarlo manualmente; la operación es idempotente y conserva los nombres/estados que el administrador haya modificado. Incluye llamamientos estándar por nivel general, área, estaca, distrito, barrio, rama, misión y templo. La lista es una base administrable —el Manual General indica que los cuadros de llamamientos son una selección y que cada unidad no necesita cubrir todos los puestos—; desde **Unidades y miembros**, el administrador puede agregar, editar, activar y desactivar llamamientos locales o adicionales. Los inactivos se conservan en los perfiles existentes y dejan de aparecer en el registro. Referencia: [Manual General, capítulo 30](https://www.churchofjesuschrist.org/study/manual/general-handbook/30-callings-in-the-church?lang=spa).
+
 Cuando tengas disponible una base de datos:
 
 1. Configura `backend/.env` con `DB_NAME`, `DB_HOST`, `DB_PASSWORD`, `DB_PORT`, `DB_USER`, `PORT`, `HOST` y un `SECRET_KEY` aleatorio y robusto.
@@ -58,7 +62,11 @@ La aplicación tiene navegación lateral expandible (en móvil, menú desplegabl
 3. En los siguientes ingresos, usa **Iniciar sesión**. Si olvidaste tu contraseña, selecciona **¿Olvidaste tu contraseña?**; la recuperación requiere que el servidor tenga el correo saliente configurado.
 4. Para salir, abre el menú de tu perfil en la parte superior y selecciona **Cerrar sesión**.
 
-Las secciones privadas requieren iniciar sesión. Tus registros pertenecen a tu cuenta.
+Al registrarte, selecciona tu llamamiento del catálogo y tu unidad. La cuenta queda pendiente hasta que un administrador de plataforma confirme esos datos; no podrás iniciar sesión mientras esté pendiente o si la solicitud fue rechazada.
+
+El administrador gestiona el catálogo de estacas/distritos y barrios/ramas desde **Unidades y miembros**, donde puede aprobar o rechazar solicitudes, corregir llamamientos y unidades, y revocar o restaurar el acceso. La revocación de acceso es distinta al rechazo de una solicitud.
+
+Las secciones privadas requieren iniciar sesión. Tus registros pertenecen a tu cuenta, salvo las reuniones que compartas. El propietario puede compartir una reunión con miembros aprobados y activos de su mismo barrio o estaca/distrito, asignando permiso de consulta o edición y revocándolo cuando lo desee.
 
 ### Navegación y controles generales
 
