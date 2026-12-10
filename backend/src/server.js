@@ -1,3 +1,4 @@
+require("dotenv").config();
 
 const app = require("./app");
 const http = require("http");
@@ -11,7 +12,6 @@ const io = socketIO(server, {
   }
 });
 
-require("dotenv").config();
 require("./socket.io")(io);
 
 app.set("io", io);

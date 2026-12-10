@@ -7,14 +7,19 @@ const apiRoutes = require('./routes');
 
 const app = express();
 
+const allowedOrigins = [
+  'https://diur-task.web.app',
+  'http://localhost:5173',
+  process.env.HOST,
+  ...(process.env.CORS_ORIGINS || '').split(','),
+  ...(process.env.FRONTEND_ORIGINS || '').split(','),
+]
+  .map(origin => origin.trim())
+  .filter(Boolean);
+
 app.use(express.json({ limit: '2mb' }));
 app.use(morgan('dev'));
-app.use(cors({
-  origin(origin, callback) {
-    callback(null, true);
-  },
-  credentials: true,
-}));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 
 app.get('/', (req, res) => {
   res.status(200).json({ docs: `${process.env.HOST}/api/v1/docs` });
