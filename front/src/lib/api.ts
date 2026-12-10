@@ -11,6 +11,8 @@ export const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+export const sessionExpiredEvent = "diur:session-expired";
+
 type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 let refreshRequest: Promise<void> | null = null;
 
@@ -29,7 +31,19 @@ api.interceptors.response.use(
     config._retried = true;
     try {
       if (!refreshRequest) {
-        refreshRequest = api.post("/auth/refresh").then(() => undefined);
+        refreshRequest = api.post("/auth/refresh").then(
+          () => undefined,
+          (refreshError: unknown) => {
+            if (
+              axios.isAxiosError(refreshError) &&
+              refreshError.response?.status === 401 &&
+              typeof window !== "undefined"
+            ) {
+              window.dispatchEvent(new Event(sessionExpiredEvent));
+            }
+            throw refreshError;
+          },
+        );
       }
       await refreshRequest;
       return api(config);

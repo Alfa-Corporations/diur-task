@@ -4,13 +4,17 @@ const { RefreshSession } = require('../models');
 const crypto = require('crypto');
 
 /** Ejecuta la operacion local de cookieOptions y documenta su uso en el proyecto. */
-const cookieOptions = (maxAge) => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-  maxAge,
-  path: '/',
-});
+const cookieOptions = (req, maxAge) => {
+  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0].trim().toLowerCase();
+  const secure = process.env.NODE_ENV === 'production' || req.secure || forwardedProto === 'https';
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: secure ? 'none' : 'lax',
+    ...(maxAge ? { maxAge } : {}),
+    path: '/',
+  };
+};
 
 /** Crea o registra el recurso gestionado por create. */
 const create = async (req, res, next) => {
@@ -77,8 +81,8 @@ const register = async (req, res, next) => {
 const login = async (req, res, next) => {
   try {
     const result = await UserServices.login(req.body, req.headers['user-agent']);
-    res.cookie('diur_access', result.access, cookieOptions(15 * 60 * 1000));
-    res.cookie('diur_refresh', result.refresh, cookieOptions(30 * 24 * 60 * 60 * 1000));
+    res.cookie('diur_access', result.access, cookieOptions(req, 15 * 60 * 1000));
+    res.cookie('diur_refresh', result.refresh, cookieOptions(req, 30 * 24 * 60 * 60 * 1000));
     res.json({ status: 200, data: { user: result.user, accessToken: result.access } });
   } catch (error) {
     next({ status: error.status || 401, message: error.message, errorContent: error });
@@ -88,8 +92,10 @@ const login = async (req, res, next) => {
 /** Ejecuta la operacion local de refresh y documenta su uso en el proyecto. */
 const refresh = async (req, res, next) => {
   try {
-    const access = await UserServices.refresh(readCookie(req, 'diur_refresh'));
-    res.cookie('diur_access', access, cookieOptions(15 * 60 * 1000));
+    const refreshToken = readCookie(req, 'diur_refresh');
+    if (!refreshToken) return next({ status: 401, message: 'Sesión expirada' });
+    const access = await UserServices.refresh(refreshToken);
+    res.cookie('diur_access', access, cookieOptions(req, 15 * 60 * 1000));
     res.json({ status: 200, data: { accessToken: access } });
   } catch (error) {
     next({ status: 401, message: 'Sesión expirada', errorContent: error });
@@ -105,8 +111,8 @@ const logout = async (req, res) => {
       { where: { userId: req.userId, tokenHash: crypto.createHash('sha256').update(refreshToken).digest('hex') } },
     );
   }
-  res.clearCookie('diur_access', { path: '/' });
-  res.clearCookie('diur_refresh', { path: '/' });
+  res.clearCookie('diur_access', cookieOptions(req));
+  res.clearCookie('diur_refresh', cookieOptions(req));
   res.status(204).send();
 };
 

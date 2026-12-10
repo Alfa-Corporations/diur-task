@@ -1,4 +1,5 @@
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Outlet, Route, Routes, useNavigate } from "react-router-dom";
 import { AuthPage } from "../features/auth/AuthPage";
 import { ProtectedRoute } from "../features/auth/ProtectedRoute";
 import { DashboardPage } from "../pages/DashboardPage";
@@ -6,9 +7,10 @@ import { PasswordRecoveryPage } from "../features/auth/PasswordRecoveryPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { AppShell } from "./AppShell";
 import { PlaceholderPage } from "../pages/PlaceholderPage";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCurrentUser } from "../features/auth/auth.api";
 import { currentUserQueryKey } from "../features/auth/auth.keys";
+import { sessionExpiredEvent } from "../lib/api";
 import { TasksPage } from "../pages/TasksPage";
 import { MeetingsPage } from "../pages/MeetingsPage";
 import { AgreementsPage } from "../pages/AgreementsPage";
@@ -25,6 +27,18 @@ import { LegalPage } from "../pages/LegalPage";
 
 /** Configura las rutas principales de la aplicación. */
 export function App() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      queryClient.clear();
+      navigate("/login", { replace: true });
+    };
+    window.addEventListener(sessionExpiredEvent, handleSessionExpired);
+    return () => window.removeEventListener(sessionExpiredEvent, handleSessionExpired);
+  }, [navigate, queryClient]);
+
   return (
     <Routes>
       <Route path="/login" element={<AuthPage mode="login" />} />
