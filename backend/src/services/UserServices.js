@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { Op } = require('sequelize');
 const { User, RefreshSession, OrganizationUnit, Calling } = require('../models');
+const getJwtSecret = require('../utils/jwtSecret');
 
 class Services {
     /** Crea o registra el recurso gestionado por create. */
@@ -94,7 +95,7 @@ class Services {
             throw Object.assign(new Error('El administrador no aprobó tu registro. Contacta al administrador de plataforma.'), { status: 403 });
         }
         if (!user.isActive) throw Object.assign(new Error('El acceso a esta cuenta fue revocado.'), { status: 403 });
-        const secret = process.env.SECRET_KEY || 'development-secret';
+        const secret = getJwtSecret();
         const access = jwt.sign({ sub: user.id, sv: user.sessionVersion }, secret, { expiresIn: '15m' });
         const refresh = jwt.sign({ sub: user.id, sv: user.sessionVersion, jti: crypto.randomUUID() }, secret, { expiresIn: '30d' });
         const decoded = jwt.decode(refresh);
@@ -108,7 +109,7 @@ class Services {
     }
     /** Ejecuta la operacion local de refresh y documenta su uso en el proyecto. */
     static async refresh(refresh) {
-        const secret = process.env.SECRET_KEY || 'development-secret';
+        const secret = getJwtSecret();
         const payload = jwt.verify(refresh, secret);
         const hash = crypto.createHash('sha256').update(refresh).digest('hex');
         const session = await RefreshSession.findOne({
@@ -133,7 +134,7 @@ class Services {
     }
     /** Actualiza o modifica el estado gestionado por resetPassword. */
     static async resetPassword(token, password) {
-        const secret = process.env.SECRET_KEY || 'development-secret';
+        const secret = getJwtSecret();
         const payload = jwt.verify(token, secret);
         const user = await User.scope('withPassword').findByPk(payload.sub);
         if (!user) throw Object.assign(new Error('Usuario no encontrado'), { status: 404 });

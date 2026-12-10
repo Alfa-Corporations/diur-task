@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
+const getJwtSecret = require('../utils/jwtSecret');
 
 /** Ejecuta la operacion local de readCookie y documenta su uso en el proyecto. */
 const readCookie = (req, name) => {
@@ -18,7 +19,7 @@ const authenticate = async (req, res, next) => {
       : null;
     const token = bearer || readCookie(req, 'diur_access');
     if (!token) return next({ status: 401, message: 'Autenticación requerida' });
-    const payload = jwt.verify(token, process.env.SECRET_KEY);
+    const payload = jwt.verify(token, getJwtSecret());
     const user = await User.findByPk(payload.sub);
     if (!user) return next({ status: 401, message: 'Sesión inválida' });
     if (user.membershipStatus !== 'APPROVED') return next({ status: 403, message: 'La cuenta está pendiente de aprobación o fue rechazada' });
