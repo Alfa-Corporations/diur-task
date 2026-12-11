@@ -9,8 +9,6 @@ import {
   Clock3,
   Inbox,
   Plus,
-  Share2,
-  ShieldCheck,
   Sparkles,
   Target,
   UsersRound,
