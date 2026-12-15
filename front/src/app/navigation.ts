@@ -55,6 +55,7 @@ export const navigation: NavSection[] = [
       { label: "Acuerdos", to: "/acuerdos", icon: ClipboardCheck },
       { label: "Tareas", to: "/tareas", icon: CheckSquare },
       { label: "Actividades", to: "/actividades", icon: Activity },
+      { label: "Llamamientos", to: "/llamamientos", icon: BookOpen },
       { label: "Comunicaciones", to: "/comunicaciones", icon: MessageSquareText },
     ],
   },

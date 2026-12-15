@@ -4,7 +4,9 @@ const {
   MeetingShare,
   OrganizationUnit,
   User,
+  MemberActivityHistory,
 } = require('../models');
+const { validateMemberCallingLink } = require('./CallingPermissionServices');
 
 /** Gestiona reuniones y comprueba acceso/compartición según unidad organizativa. */
 class MeetingServices {
@@ -82,7 +84,8 @@ class MeetingServices {
 
   /** Crea una reunión vinculándola con su propietario autenticado. */
   async create(userId, body) {
-    const meeting = await Meeting.create({ ...body, userId });
+    await validateMemberCallingLink(userId, body);
+    const meeting = await Meeting.create({ ...this.safeFields(body), userId });
     return this.getAccessible(userId, meeting.id);
   }
 
@@ -93,10 +96,40 @@ class MeetingServices {
       throw Object.assign(new Error('Solo tienes permiso para consultar esta reunión'), { status: 403 });
     }
     const meeting = await Meeting.findByPk(id);
-    const changes = { ...body, version: (meeting.version || 1) + 1 };
-    delete changes.userId;
+    if (!record.isOwner && (body.callingId !== undefined || body.callingActivityId !== undefined)) {
+      throw Object.assign(new Error('Solo el propietario puede cambiar el llamamiento vinculado'), { status: 403 });
+    }
+    if (record.isOwner) await validateMemberCallingLink(userId, body, meeting);
+    const wasCompleted = meeting.status === 'COMPLETED';
+    const changes = this.safeFields(body);
+    if (changes.reminderAt !== undefined && changes.reminderAt !== meeting.reminderAt) {
+      changes.reminderSentAt = null;
+    }
+    changes.version = (meeting.version || 1) + 1;
     await meeting.update(changes);
+    if (changes.status === 'COMPLETED' && !wasCompleted && meeting.callingId) {
+      await MemberActivityHistory.create({
+        userId,
+        callingId: meeting.callingId,
+        activityId: meeting.callingActivityId,
+        action: 'MEETING_COMPLETED',
+        details: { title: meeting.title, sourceType: 'MEETING', sourceId: meeting.id },
+      });
+    }
     return this.getAccessible(userId, id);
+  }
+
+  /** Restricts client-controlled meeting fields and excludes reminder scheduler state. */
+  safeFields(body) {
+    const fields = {};
+    for (const field of [
+      'category', 'title', 'description', 'location', 'startsAt', 'endsAt',
+      'durationMinutes', 'status', 'participants', 'agenda', 'reminderAt',
+      'callingId', 'callingActivityId',
+    ]) {
+      if (body[field] !== undefined) fields[field] = body[field];
+    }
+    return fields;
   }
 
   /** Elimina una reunión solo a petición de su propietario. */

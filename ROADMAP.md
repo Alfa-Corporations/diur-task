@@ -57,3 +57,17 @@ La eliminación de un usuario elimina en cascada las sesiones, preferencias y da
 
 No iniciar la Fase 3 hasta recibir autorización explícita.
 
+## Ampliación: llamamientos, actividades y agenda personal
+
+La aplicación conserva el catálogo y el registro de llamamientos existentes y añade:
+
+- Datos editoriales y de fuentes en `callings`; responsabilidades, actividades, recursos y cambios auditados en `calling_responsibilities`, `calling_activities`, `calling_resources` y `calling_content_history`.
+- `member_callings` para distinguir `PERSONAL_SELECTION` de `FORMAL_ASSIGNMENT`. Las asignaciones existentes de miembros aprobados se migran de forma idempotente desde `users.calling`.
+- Relaciones opcionales desde tareas, eventos, actividades y reuniones a un llamamiento/actividad; los vínculos se validan contra la selección o asignación del propietario.
+- Pantallas responsive **Llamamientos** y administración de contenido/permisos, con catálogo, ficha personal, historial y sugerencias explicables.
+- Permisos explícitos de líder por unidad para administrar contenido, asignar llamamientos y consultar miembros; las rutas validan el ámbito en el servidor.
+- Tareas recurrentes, recordatorios procesados por un scheduler y notificaciones privadas dentro de la aplicación.
+- Rutas del módulo documentadas en Swagger y migraciones aditivas e idempotentes para preservar datos.
+
+El contenido verificado incluye responsabilidades específicas para seis puestos de barrio y referencias generales para el resto del catálogo. La cobertura de responsabilidades por puesto aún requiere revisión editorial basada en fuentes oficiales. No se asignan frecuencias oficiales automáticamente. El scheduler entrega notificaciones dentro de la aplicación; queda pendiente integrar un proveedor push. La integración con PostgreSQL debe validarse en una base aislada de pruebas antes del despliegue.
+

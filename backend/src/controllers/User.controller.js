@@ -50,7 +50,7 @@ const getAll = async (_req, res, next) => {
 /** Actualiza o modifica el estado gestionado por update. */
 const update = async (req, res, next) => {
   try {
-    const result = await UserServices.update(req.params.id, req.body);
+    const result = await UserServices.update(req.params.id, req.body, req.userId);
     res.status(200).json({ status: 200, data: { user: result } });
   } catch (error) {
     next({ status: error.status || 400, message: 'Error al actualizar', errorContent: error });

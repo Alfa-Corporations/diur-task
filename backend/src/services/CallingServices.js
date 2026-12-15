@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const db = require('../utils/database');
-const { Calling, User } = require('../models');
+const { Calling, User, CallingContentHistory } = require('../models');
 
 const LEVELS = ['GENERAL', 'AREA', 'STAKE', 'DISTRICT', 'WARD', 'BRANCH', 'MISSION', 'TEMPLE'];
 
@@ -18,7 +18,7 @@ class CallingServices {
   }
 
   /** Crea un llamamiento con nivel válido y nombre único, ignorando mayúsculas. */
-  async create(input) {
+  async create(input, userId) {
     const name = input.name?.trim();
     const level = input.level;
     if (!name || name.length > 120 || !LEVELS.includes(level)) {
@@ -27,16 +27,27 @@ class CallingServices {
     if (await this.findByName(name)) {
       throw Object.assign(new Error('Ya existe un llamamiento con ese nombre'), { status: 409 });
     }
-    return Calling.create({
-      key: `custom-${crypto.randomUUID()}`,
-      name,
-      level,
-      isActive: true,
+    return db.transaction(async transaction => {
+      const calling = await Calling.create({
+        key: `custom-${crypto.randomUUID()}`,
+        name,
+        level,
+        isActive: true,
+      }, { transaction });
+      await CallingContentHistory.create({
+        callingId: calling.id,
+        userId,
+        entityType: 'CALLING',
+        entityId: calling.id,
+        action: 'CREATE',
+        changes: { name, level, isActive: true },
+      }, { transaction });
+      return calling;
     });
   }
 
   /** Actualiza el nombre, nivel o estado activo de un llamamiento existente. */
-  async update(id, input) {
+  async update(id, input, userId) {
     const calling = await Calling.findByPk(id);
     if (!calling) throw Object.assign(new Error('Llamamiento no encontrado'), { status: 404 });
     const changes = {};
@@ -60,24 +71,44 @@ class CallingServices {
     if (!Object.keys(changes).length) {
       throw Object.assign(new Error('Indica al menos un campo para actualizar'), { status: 400 });
     }
-    const previousName = calling.name;
+    const previous = { name: calling.name, level: calling.level, isActive: calling.isActive };
     await db.transaction(async transaction => {
       await calling.update(changes, { transaction });
-      if (changes.name && changes.name !== previousName) {
+      if (changes.name && changes.name !== previous.name) {
         await User.update(
           { calling: changes.name },
-          { where: { calling: { [Op.iLike]: previousName } }, transaction },
+          { where: { calling: { [Op.iLike]: previous.name } }, transaction },
         );
       }
+      await CallingContentHistory.create({
+        callingId: calling.id,
+        userId,
+        entityType: 'CALLING',
+        entityId: calling.id,
+        action: 'UPDATE',
+        changes: { before: previous, after: changes },
+      }, { transaction });
     });
     return calling;
   }
 
   /** Desactiva un llamamiento conservando su historial en los perfiles existentes. */
-  async deactivate(id) {
+  async deactivate(id, userId) {
     const calling = await Calling.findByPk(id);
     if (!calling) throw Object.assign(new Error('Llamamiento no encontrado'), { status: 404 });
-    if (calling.isActive) await calling.update({ isActive: false });
+    if (calling.isActive) {
+      await db.transaction(async transaction => {
+        await calling.update({ isActive: false }, { transaction });
+        await CallingContentHistory.create({
+          callingId: calling.id,
+          userId,
+          entityType: 'CALLING',
+          entityId: calling.id,
+          action: 'DEACTIVATE',
+          changes: { isActive: true, nextIsActive: false },
+        }, { transaction });
+      });
+    }
     return calling;
   }
 

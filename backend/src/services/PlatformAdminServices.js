@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
-const { User, OrganizationUnit, RefreshSession, Calling } = require('../models');
+const db = require('../utils/database');
+const { User, OrganizationUnit, RefreshSession, Calling, MemberCalling } = require('../models');
 
 /** Proporciona funciones administrativas para gestionar miembros de la plataforma. */
 class PlatformAdminServices {
@@ -79,7 +80,56 @@ class PlatformAdminServices {
         changes.sessionVersion = member.sessionVersion + 1;
       }
     }
-    await member.update(changes);
+    const approvalRequested = input.membershipStatus === 'APPROVED';
+    const syncPrimaryCalling = member.membershipStatus === 'APPROVED' || approvalRequested;
+    const effectiveCallingName = changes.calling || member.calling;
+    const effectiveCalling = syncPrimaryCalling && effectiveCallingName
+      ? await Calling.findOne({ where: { name: { [Op.iLike]: effectiveCallingName.trim() }, isActive: true } })
+      : null;
+    const effectiveUnitId = changes.unitId || member.unitId || null;
+    await db.transaction(async transaction => {
+      await member.update(changes, { transaction });
+      if (effectiveCalling) {
+        const primaryAssignment = await MemberCalling.findOne({
+          where: { userId: member.id, assignmentType: 'FORMAL_ASSIGNMENT', isPrimary: true },
+          transaction,
+        });
+        const sameCallingAssignment = await MemberCalling.findOne({
+          where: {
+            userId: member.id,
+            callingId: effectiveCalling.id,
+            assignmentType: 'FORMAL_ASSIGNMENT',
+          },
+          transaction,
+        });
+        if (sameCallingAssignment) {
+          if (primaryAssignment && primaryAssignment.id !== sameCallingAssignment.id) {
+            await primaryAssignment.update({ isPrimary: false }, { transaction });
+          }
+          await sameCallingAssignment.update({
+            isPrimary: true,
+            organizationUnitId: effectiveUnitId,
+            assignedBy: actingAdminId,
+          }, { transaction });
+        } else if (primaryAssignment) {
+          await primaryAssignment.update({
+            callingId: effectiveCalling.id,
+            organizationUnitId: effectiveUnitId,
+            assignedBy: actingAdminId,
+          }, { transaction });
+        } else {
+          await MemberCalling.create({
+            userId: member.id,
+            callingId: effectiveCalling.id,
+            assignmentType: 'FORMAL_ASSIGNMENT',
+            isPrimary: true,
+            startedAt: null,
+            assignedBy: actingAdminId,
+            organizationUnitId: effectiveUnitId,
+          }, { transaction });
+        }
+      }
+    });
     if (changes.isActive === false) {
       await RefreshSession.update({ revokedAt: new Date() }, { where: { userId: member.id, revokedAt: null } });
     }

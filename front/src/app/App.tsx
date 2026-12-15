@@ -24,6 +24,7 @@ import { SettingsPage } from "../pages/SettingsPage";
 import { AsistentCount } from "../pages/AsistentCount";
 import { PlatformAdminPage } from "../pages/PlatformAdminPage";
 import { LegalPage } from "../pages/LegalPage";
+import { CallingsPage } from "../pages/CallingsPage";
 
 /** Configura las rutas principales de la aplicación. */
 export function App() {
@@ -62,6 +63,7 @@ export function App() {
           <Route path="/acuerdos" element={<AgreementsPage />} />
           <Route path="/tareas" element={<TasksPage />} />
           <Route path="/actividades" element={<ActivitiesPage />} />
+          <Route path="/llamamientos" element={<CallingsPage />} />
           <Route path="/asistencia" element={<AsistentCount />} />
           <Route path="/comunicaciones" element={<CommunicationsPage />} />
           <Route path="/familia" element={<PersonalModulePage kind="family" />} />

@@ -14,9 +14,9 @@
   "type": "commonjs",
   "main": "swagger.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon ./src/server.js",
     "start": "node ./src/server.js",
+    "test": "node --test",
     "seed:platform-admin": "node ./scripts/create-platform-admin.js",
     "seed:callings": "node ./scripts/seed-callings.js"
   },

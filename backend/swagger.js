@@ -37,6 +37,8 @@ const swaggerSpec = swaggerJSDoc({
       { name: "Organization", description: "Unidades organizativas disponibles" },
       { name: "PlatformAdmin", description: "Administracion de miembros y unidades" },
       { name: "Callings", description: "Catálogo de llamamientos eclesiásticos" },
+      { name: "LeaderCallingAdmin", description: "Administración de llamamientos limitada por unidad organizativa" },
+      { name: "CallingModule", description: "Catálogo ampliado, llamamientos personales, actividades y asignaciones administrativas" },
     ],
     components: {
       securitySchemes: {
@@ -84,6 +86,79 @@ const swaggerSpec = swaggerJSDoc({
             name: { type: "string", maxLength: 120 },
             level: { type: "string", enum: ["GENERAL", "AREA", "STAKE", "DISTRICT", "WARD", "BRANCH", "MISSION", "TEMPLE"] },
             isActive: { type: "boolean" },
+          },
+        },
+        CallingResponsibility: {
+          type: "object",
+          required: ["title"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            callingId: { type: "string", format: "uuid" },
+            organizationUnitId: { type: "string", format: "uuid", nullable: true },
+            title: { type: "string", maxLength: 160, example: "Responsabilidad documentada" },
+            description: { type: "string", nullable: true },
+            contentStatus: { type: "string", enum: ["VERIFIED_OFFICIAL", "PRACTICAL_GUIDE", "ORGANIZATIONAL_SUGGESTION", "PENDING_REVIEW"] },
+            sourceName: { type: "string", nullable: true },
+            sourceUrl: { type: "string", format: "uri", nullable: true },
+            sourceSection: { type: "string", nullable: true },
+            verifiedAt: { type: "string", format: "date-time", nullable: true },
+            isActive: { type: "boolean" },
+          },
+        },
+        CallingActivity: {
+          type: "object",
+          required: ["title"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            callingId: { type: "string", format: "uuid" },
+            organizationUnitId: { type: "string", format: "uuid", nullable: true },
+            responsibilityId: { type: "string", format: "uuid", nullable: true },
+            title: { type: "string", maxLength: 160, example: "Preparar materiales para una próxima actividad" },
+            description: { type: "string", nullable: true },
+            activityType: { type: "string", enum: ["DOCUMENTED_RESPONSIBILITY", "USUAL_GUIDE", "ORGANIZATION_SUGGESTION"] },
+            frequency: { type: "string", enum: ["DAILY", "WEEKLY", "BIWEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM", "NONE"], default: "NONE" },
+            customFrequency: { type: "string", nullable: true },
+            sourceUrl: { type: "string", format: "uri", nullable: true },
+            isActive: { type: "boolean" },
+          },
+        },
+        CallingResource: {
+          type: "object",
+          required: ["title", "url"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+            callingId: { type: "string", format: "uuid" },
+            organizationUnitId: { type: "string", format: "uuid", nullable: true },
+            title: { type: "string", maxLength: 160 },
+            description: { type: "string", nullable: true },
+            url: { type: "string", format: "uri", example: "https://www.churchofjesuschrist.org/study/manual/general-handbook/30-callings-in-the-church?lang=spa" },
+            resourceType: { type: "string", enum: ["TRAINING", "OFFICIAL_REFERENCE", "SUPPLEMENTAL"] },
+            contentStatus: { type: "string", enum: ["VERIFIED_OFFICIAL", "PRACTICAL_GUIDE", "ORGANIZATIONAL_SUGGESTION", "PENDING_REVIEW"] },
+            verifiedAt: { type: "string", format: "date-time", nullable: true },
+            isActive: { type: "boolean" },
+          },
+        },
+        CallingPermissionGrant: {
+          type: "object",
+          required: ["userId", "organizationUnitId"],
+          properties: {
+            userId: { type: "string", format: "uuid" },
+            organizationUnitId: { type: "string", format: "uuid" },
+            canManageContent: { type: "boolean", default: false },
+            canAssignCallings: { type: "boolean", default: false },
+            canViewMembers: { type: "boolean", default: false },
+          },
+        },
+        MemberCalling: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            userId: { type: "string", format: "uuid" },
+            callingId: { type: "string", format: "uuid" },
+            assignmentType: { type: "string", enum: ["PERSONAL_SELECTION", "FORMAL_ASSIGNMENT"] },
+            startedAt: { type: "string", format: "date", nullable: true },
+            assignedBy: { type: "string", format: "uuid", nullable: true },
+            organizationUnitId: { type: "string", format: "uuid", nullable: true },
           },
         },
         Task: {
@@ -317,7 +392,7 @@ const swaggerSpec = swaggerJSDoc({
       "/profile/sessions/{id}": { parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }], delete: { tags: ["Profile"], summary: "Revocar una sesion", responses: { 204: { description: "Sesion revocada" } } } },
       "/notifications/preferences": {
         get: { tags: ["Notifications"], summary: "Obtener preferencias", responses: { 200: { description: "Preferencias obtenidas" } } },
-        patch: { tags: ["Notifications"], summary: "Actualizar preferencias", responses: { 200: { description: "Preferencias actualizadas" } } },
+        patch: { tags: ["Notifications"], summary: "Actualizar preferencias, horario permitido y zona horaria", requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { tasks: { type: "boolean" }, deadlines: { type: "boolean" }, meetings: { type: "boolean" }, activities: { type: "boolean" }, remindersEnabled: { type: "boolean" }, allowedStartHour: { type: "integer", minimum: 0, maximum: 23 }, allowedEndHour: { type: "integer", minimum: 0, maximum: 23 }, timeZone: { type: "string", example: "America/Mexico_City" } } } } } }, responses: { 200: { description: "Preferencias actualizadas" }, 400: { description: "Preferencia u horario inválido" } } },
       },
       "/reports/summary": { get: { tags: ["Reports"], summary: "Obtener resumen estadistico", responses: { 200: { description: "Resumen obtenido" } } } },
       "/reports/export": { get: { tags: ["Reports"], summary: "Exportar datos", parameters: [{ name: "format", in: "query", schema: { type: "string", enum: ["csv", "json"] } }, { name: "types", in: "query", schema: { type: "string" } }], responses: { 200: { description: "Archivo exportado", content: { "text/csv": {}, "application/json": {} } } } } },
@@ -343,6 +418,153 @@ const swaggerSpec = swaggerJSDoc({
           security: [],
           responses: { 200: { description: "Llamamientos activos" } },
         },
+      },
+      "/callings": {
+        get: {
+          tags: ["CallingModule"],
+          summary: "Buscar llamamientos activos con responsabilidades, actividades y recursos oficiales",
+          security: [],
+          parameters: [
+            { name: "search", in: "query", schema: { type: "string", maxLength: 120 } },
+            { name: "level", in: "query", schema: { type: "string", enum: ["GENERAL", "AREA", "STAKE", "DISTRICT", "WARD", "BRANCH", "MISSION", "TEMPLE"] } },
+          ],
+          responses: { 200: { description: "Catálogo activo" }, 400: { description: "Filtro inválido" } },
+        },
+      },
+      "/callings/{id}": {
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        get: { tags: ["CallingModule"],         summary: "Consultar ficha de catálogo, fuentes y recursos", security: [], responses: { 200: { description: "Ficha de llamamiento" }, 404: { description: "No encontrado" } } },
+      },
+      "/my/callings": {
+        get: { tags: ["CallingModule"], summary: "Listar selecciones personales y asignaciones formales propias", responses: { 200: { description: "Registros del usuario autenticado" }, 401: { description: "Autenticación requerida" } } },
+        post: { tags: ["CallingModule"], summary: "Seleccionar un llamamiento para organización personal; no crea una asignación formal", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["callingId"], properties: { callingId: { type: "string", format: "uuid" } } }, example: { callingId: "2f7bc5b3-2b4d-45d2-8d2a-559f0bd11041" } } } }, responses: { 201: { description: "Selección personal creada o existente" }, 400: { description: "Llamamiento inactivo o inválido" } } },
+      },
+      "/my/callings/{memberCallingId}": {
+        parameters: [{ name: "memberCallingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        delete: { tags: ["CallingModule"], summary: "Eliminar solo una selección personal propia", responses: { 204: { description: "Selección eliminada" }, 404: { description: "Selección propia no encontrada" } } },
+      },
+      "/my/callings/{memberCallingId}/activities/{activityId}/tasks": {
+        parameters: [
+          { name: "memberCallingId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "activityId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        ],
+        post: {
+          tags: ["CallingModule"],
+          summary: "Aceptar una actividad y crear una tarea; opcionalmente programarla en el calendario y vincular una reunión propia",
+          requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { title: { type: "string", maxLength: 160 }, description: { type: "string", maxLength: 2000 }, dueAt: { type: "string", format: "date-time" }, reminderAt: { type: "string", format: "date-time" }, priority: { type: "string", enum: ["LOW", "MEDIUM", "HIGH"] }, frequency: { type: "string", enum: ["DAILY", "WEEKLY", "BIWEEKLY", "MONTHLY", "QUARTERLY", "YEARLY", "CUSTOM", "NONE"], default: "NONE" }, customIntervalDays: { type: "integer", minimum: 1, maximum: 365 }, calendarStartsAt: { type: "string", format: "date-time" }, calendarEndsAt: { type: "string", format: "date-time" }, calendarReminderAt: { type: "string", format: "date-time" }, meetingId: { type: "string", format: "uuid" } }, example: { title: "Preparar materiales", priority: "MEDIUM", frequency: "WEEKLY", dueAt: "2026-03-27T18:00:00Z", calendarStartsAt: "2026-03-27T18:00:00Z" } } } } },
+          responses: { 201: { description: "Tarea personal y evento de calendario opcional creados" }, 400: { description: "Datos de tarea o recurrencia inválidos" }, 403: { description: "Llamamiento o reunión no accesible" }, 404: { description: "Llamamiento o actividad no accesible" } },
+        },
+      },
+      "/my/callings/admin-scopes": {
+        get: { tags: ["LeaderCallingAdmin"], summary: "Consultar los ámbitos de administración concedidos al usuario actual", responses: { 200: { description: "Ámbitos autorizados, sin incluir unidades ajenas" }, 401: { description: "Autenticación requerida" } } },
+      },
+      "/my/callings/history": {
+        get: { tags: ["CallingModule"], summary: "Consultar el historial personal de tareas de llamamiento", parameters: [{ name: "callingId", in: "query", schema: { type: "string", format: "uuid" } }], responses: { 200: { description: "Hasta 100 eventos privados del miembro" }, 401: { description: "Autenticación requerida" } } },
+      },
+      "/my/callings/next-suggestion": {
+        get: { tags: ["CallingModule"], summary: "Obtener una sugerencia explicable basada en tareas y agenda propios", responses: { 200: { description: "Sugerencia contextual o null cuando no hay un siguiente paso" }, 401: { description: "Autenticación requerida" } } },
+      },
+      "/admin/callings/permissions": {
+        get: { tags: ["LeaderCallingAdmin"], summary: "Listar permisos de líderes activos (solo administrador de plataforma)", security: [{ bearerAuth: [] }], responses: { 200: { description: "Permisos activos con nombres de líderes y unidades" }, 403: { description: "Se requiere administrador de plataforma" } } },
+        post: { tags: ["LeaderCallingAdmin"], summary: "Conceder permisos de líder explícitos sobre una unidad (solo administrador de plataforma)", security: [{ bearerAuth: [] }], requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingPermissionGrant" } } } }, responses: { 201: { description: "Permiso concedido o actualizado" }, 400: { description: "Debe concederse al menos una capacidad" }, 403: { description: "Se requiere administrador de plataforma" }, 404: { description: "Miembro o unidad no encontrados" } } },
+      },
+      "/admin/callings/permissions/{permissionId}": {
+        parameters: [{ name: "permissionId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        delete: { tags: ["LeaderCallingAdmin"], summary: "Revocar permiso de líder conservando su auditoría (solo administrador de plataforma)", responses: { 200: { description: "Permiso revocado" }, 403: { description: "Se requiere administrador de plataforma" }, 404: { description: "Permiso activo no encontrado" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/members": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        get: { tags: ["LeaderCallingAdmin"], summary: "Listar miembros aprobados solo con permiso canViewMembers en la unidad", responses: { 200: { description: "Miembros dentro del ámbito autorizado" }, 403: { description: "Permiso de consulta de miembros requerido" }, 404: { description: "Unidad no encontrada" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/users/{userId}/callings": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "userId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["LeaderCallingAdmin"], summary: "Asignar formalmente un llamamiento en la unidad autorizada", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["callingId"], properties: { callingId: { type: "string", format: "uuid" }, startedAt: { type: "string", format: "date" } } } } } }, responses: { 201: { description: "Asignación formal creada" }, 403: { description: "Permiso de asignación requerido" }, 404: { description: "Miembro fuera de la unidad o no encontrado" }, 409: { description: "Asignación existente" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/users/{userId}/callings/{memberCallingId}": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "userId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "memberCallingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        delete: { tags: ["LeaderCallingAdmin"], summary: "Revocar asignación formal dentro de la organización autorizada", responses: { 204: { description: "Asignación revocada" }, 403: { description: "Permiso de asignación requerido" }, 404: { description: "Asignación fuera del ámbito" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/content": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        get: { tags: ["LeaderCallingAdmin"], summary: "Consultar contenido editorial local para un llamamiento", responses: { 200: { description: "Responsabilidades, actividades y recursos locales" }, 403: { description: "Permiso de administración de contenido requerido" }, 404: { description: "Unidad o llamamiento no encontrado" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/history": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        get: { tags: ["LeaderCallingAdmin"], summary: "Consultar auditoría editorial de contenido local dentro de la organización autorizada", responses: { 200: { description: "Historial de modificaciones de contenido local" }, 403: { description: "Permiso de administración de contenido requerido" }, 404: { description: "Unidad o llamamiento no encontrado" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/responsibilities": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["LeaderCallingAdmin"], summary: "Crear responsabilidad local sin modificar el catálogo global", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResponsibility" } } } }, responses: { 201: { description: "Responsabilidad local creada y auditada" }, 403: { description: "Permiso de contenido requerido" }, 400: { description: "Datos inválidos" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/responsibilities/{responsibilityId}": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "responsibilityId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        patch: { tags: ["LeaderCallingAdmin"], summary: "Actualizar o archivar responsabilidad local", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResponsibility" } } } }, responses: { 200: { description: "Responsabilidad local actualizada y auditada" }, 403: { description: "Permiso de contenido requerido" }, 404: { description: "Responsabilidad fuera del ámbito" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/activities": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["LeaderCallingAdmin"], summary: "Crear actividad o sugerencia local con frecuencia editable", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingActivity" } } } }, responses: { 201: { description: "Actividad local creada y auditada" }, 403: { description: "Permiso de contenido requerido" }, 400: { description: "Datos inválidos" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/activities/{activityId}": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "activityId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        patch: { tags: ["LeaderCallingAdmin"], summary: "Actualizar o archivar actividad local", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingActivity" } } } }, responses: { 200: { description: "Actividad local actualizada y auditada" }, 403: { description: "Permiso de contenido requerido" }, 404: { description: "Actividad fuera del ámbito" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/resources": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["LeaderCallingAdmin"], summary: "Crear recurso formativo local con referencia HTTPS", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResource" } } } }, responses: { 201: { description: "Recurso local creado y auditado" }, 403: { description: "Permiso de contenido requerido" }, 400: { description: "URL o contenido inválido" } } },
+      },
+      "/leader/organizations/{organizationUnitId}/callings/{callingId}/resources/{resourceId}": {
+        parameters: [{ name: "organizationUnitId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "resourceId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        patch: { tags: ["LeaderCallingAdmin"], summary: "Actualizar o archivar recurso local", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResource" } } } }, responses: { 200: { description: "Recurso local actualizado y auditado" }, 403: { description: "Permiso de contenido requerido" }, 404: { description: "Recurso fuera del ámbito" } } },
+      },
+      "/admin/callings/{callingId}/resources": {
+        parameters: [{ name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["LeaderCallingAdmin"], summary: "Crear recurso global oficial o complementario", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResource" } } } }, responses: { 201: { description: "Recurso global creado" }, 403: { description: "Se requiere administrador de plataforma" }, 400: { description: "URL o contenido inválido" } } },
+      },
+      "/admin/callings/{callingId}/resources/{resourceId}": {
+        parameters: [{ name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }, { name: "resourceId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        patch: { tags: ["LeaderCallingAdmin"], summary: "Actualizar o archivar recurso global", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResource" } } } }, responses: { 200: { description: "Recurso global actualizado" }, 403: { description: "Se requiere administrador de plataforma" }, 404: { description: "Recurso no encontrado" } } },
+      },
+      "/admin/users/{userId}/callings": {
+        parameters: [{ name: "userId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["CallingModule"], summary: "Registrar asignación formal a un miembro aprobado (solo administrador de plataforma)", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["callingId"], properties: { callingId: { type: "string", format: "uuid" }, startedAt: { type: "string", format: "date" }, organizationUnitId: { type: "string", format: "uuid" } } }, example: { callingId: "2f7bc5b3-2b4d-45d2-8d2a-559f0bd11041", startedAt: "2026-01-15" } } } }, responses: { 201: { description: "Asignación formal registrada" }, 403: { description: "Se requiere administrador de plataforma" }, 409: { description: "Asignación ya existente" } } },
+      },
+      "/admin/users/{userId}/callings/{memberCallingId}": {
+        parameters: [
+          { name: "userId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "memberCallingId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        ],
+        delete: { tags: ["CallingModule"], summary: "Revocar una asignación formal (solo administrador de plataforma)", responses: { 204: { description: "Asignación revocada" }, 403: { description: "Se requiere administrador de plataforma" }, 404: { description: "Asignación no encontrada" } } },
+      },
+      "/admin/callings/{callingId}/content": {
+        parameters: [{ name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        get: { tags: ["LeaderCallingAdmin"], summary: "Consultar contenido global editable por administradores", responses: { 200: { description: "Responsabilidades, actividades y recursos globales" }, 403: { description: "Se requiere administrador de plataforma" } } },
+        patch: { tags: ["CallingModule"], summary: "Actualizar contenido, fuentes y estado editorial del catálogo; registra auditoría", requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { description: { type: "string", nullable: true }, purpose: { type: "string", nullable: true }, sourceName: { type: "string", nullable: true }, sourceUrl: { type: "string", format: "uri", nullable: true }, sourceSection: { type: "string", nullable: true }, contentStatus: { type: "string", enum: ["VERIFIED_OFFICIAL", "PRACTICAL_GUIDE", "ORGANIZATIONAL_SUGGESTION", "PENDING_REVIEW"] }, lastVerifiedAt: { type: "string", format: "date-time", nullable: true } } } } } }, responses: { 200: { description: "Contenido actualizado" }, 400: { description: "Contenido oficial sin URL/fecha o datos inválidos" }, 403: { description: "Se requiere administrador de plataforma" } } },
+      },
+      "/admin/callings/{callingId}/responsibilities": {
+        parameters: [{ name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["CallingModule"], summary: "Crear responsabilidad con fuente y estado editorial", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResponsibility" } } } }, responses: { 201: { description: "Responsabilidad creada" }, 403: { description: "Se requiere administrador de plataforma" } } },
+      },
+      "/admin/callings/{callingId}/responsibilities/{responsibilityId}": {
+        parameters: [
+          { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "responsibilityId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        ],
+        patch: { tags: ["CallingModule"], summary: "Editar o archivar responsabilidad y guardar auditoría", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingResponsibility" } } } }, responses: { 200: { description: "Responsabilidad actualizada" }, 404: { description: "Responsabilidad no encontrada" } } },
+      },
+      "/admin/callings/{callingId}/activities": {
+        parameters: [{ name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        post: { tags: ["CallingModule"], summary: "Crear actividad orientativa; la frecuencia no se considera obligatoria", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingActivity" } } } }, responses: { 201: { description: "Actividad creada" }, 400: { description: "Datos o responsabilidad relacionados inválidos" } } },
+      },
+      "/admin/callings/{callingId}/activities/{activityId}": {
+        parameters: [
+          { name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+          { name: "activityId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+        ],
+        patch: { tags: ["CallingModule"], summary: "Editar o archivar actividad y guardar auditoría", requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/CallingActivity" } } } }, responses: { 200: { description: "Actividad actualizada" }, 404: { description: "Actividad no encontrada" } } },
+      },
+      "/admin/callings/{callingId}/history": {
+        parameters: [{ name: "callingId", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        get: { tags: ["CallingModule"], summary: "Consultar hasta 100 cambios editoriales de un llamamiento", responses: { 200: { description: "Historial de auditoría" }, 403: { description: "Se requiere administrador de plataforma" } } },
       },
       "/admin/callings": {
         get: { tags: ["PlatformAdmin"], summary: "Listar el catálogo de llamamientos", responses: { 200: { description: "Catálogo completo" } } },
@@ -417,3 +639,4 @@ const swaggerDocs = (app) => {
 };
 
 module.exports = swaggerDocs;
+module.exports.spec = swaggerSpec;

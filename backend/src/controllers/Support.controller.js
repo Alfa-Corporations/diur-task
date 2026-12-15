@@ -38,9 +38,53 @@ module.exports = {
     const [preferences] = await models.NotificationPreference.findOrCreate({ where: { userId: req.userId }, defaults: { userId: req.userId } });
     res.json({ status: 200, data: { preferences } });
   },
-  preferencesUpdate: async (req, res) => {
-    const [preferences] = await models.NotificationPreference.findOrCreate({ where: { userId: req.userId }, defaults: { userId: req.userId } });
-    await preferences.update(req.body);
-    res.json({ status: 200, data: { preferences } });
+  preferencesUpdate: async (req, res, next) => {
+    const allowedBooleans = [
+      'tasks', 'deadlines', 'meetings', 'activities', 'goals', 'habits', 'sync',
+      'pushEnabled', 'remindersEnabled',
+    ];
+    const changes = {};
+    for (const field of allowedBooleans) {
+      if (req.body[field] === undefined) continue;
+      if (typeof req.body[field] !== 'boolean') {
+        return res.status(400).json({ status: 400, message: `${field} debe ser booleano` });
+      }
+      changes[field] = req.body[field];
+    }
+    for (const field of ['allowedStartHour', 'allowedEndHour']) {
+      if (req.body[field] === undefined) continue;
+      if (!Number.isInteger(req.body[field]) || req.body[field] < 0 || req.body[field] > 23) {
+        return res.status(400).json({ status: 400, message: `${field} debe ser una hora de 0 a 23` });
+      }
+      changes[field] = req.body[field];
+    }
+    if (changes.allowedStartHour !== undefined && changes.allowedEndHour !== undefined &&
+        changes.allowedStartHour === changes.allowedEndHour) {
+      return res.status(400).json({ status: 400, message: 'El horario permitido debe tener horas distintas' });
+    }
+    if (req.body.timeZone !== undefined) {
+      if (typeof req.body.timeZone !== 'string' || req.body.timeZone.length > 80) {
+        return res.status(400).json({ status: 400, message: 'Zona horaria inválida' });
+      }
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: req.body.timeZone }).format(new Date());
+      } catch {
+        return res.status(400).json({ status: 400, message: 'Zona horaria IANA inválida' });
+      }
+      changes.timeZone = req.body.timeZone;
+    }
+    if (!Object.keys(changes).length) {
+      return res.status(400).json({ status: 400, message: 'No se enviaron preferencias válidas' });
+    }
+    try {
+      const [preferences] = await models.NotificationPreference.findOrCreate({
+        where: { userId: req.userId },
+        defaults: { userId: req.userId },
+      });
+      await preferences.update(changes);
+      res.json({ status: 200, data: { preferences } });
+    } catch (error) {
+      next({ status: 500, message: 'No se pudieron guardar las preferencias', errorContent: error });
+    }
   },
 };

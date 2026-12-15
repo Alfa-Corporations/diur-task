@@ -14,19 +14,19 @@ const getAll = async (_req, res, next) => {
 
 /** Añade un llamamiento al catálogo administrado por la plataforma. */
 const create = async (req, res, next) => {
-  try { res.status(201).json({ status: 201, data: { calling: await services.create(req.body) } }); }
+  try { res.status(201).json({ status: 201, data: { calling: await services.create(req.body, req.userId) } }); }
   catch (error) { next({ status: error.status || 400, message: error.message, errorContent: error }); }
 };
 
 /** Cambia el nombre, nivel o estado de un llamamiento existente. */
 const update = async (req, res, next) => {
-  try { res.json({ status: 200, data: { calling: await services.update(req.params.id, req.body) } }); }
+  try { res.json({ status: 200, data: { calling: await services.update(req.params.id, req.body, req.userId) } }); }
   catch (error) { next({ status: error.status || 400, message: error.message, errorContent: error }); }
 };
 
 /** Desactiva un llamamiento sin eliminar su uso histórico en perfiles. */
 const deactivate = async (req, res, next) => {
-  try { res.json({ status: 200, data: { calling: await services.deactivate(req.params.id) } }); }
+  try { res.json({ status: 200, data: { calling: await services.deactivate(req.params.id, req.userId) } }); }
   catch (error) { next({ status: error.status || 400, message: error.message, errorContent: error }); }
 };
 

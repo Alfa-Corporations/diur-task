@@ -12,6 +12,10 @@ const NotificationPreference = db.define('notification_preferences', {
   habits: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   sync: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   pushEnabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  remindersEnabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  allowedStartHour: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 8 },
+  allowedEndHour: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 21 },
+  timeZone: { type: DataTypes.STRING(80), allowNull: false, defaultValue: 'UTC' },
 }, { timestamps: true });
 
 const Notification = db.define('notifications', {
@@ -19,6 +23,7 @@ const Notification = db.define('notifications', {
   userId: { type: DataTypes.UUID, allowNull: false },
   title: { type: DataTypes.STRING(160), allowNull: false },
   body: { type: DataTypes.TEXT, allowNull: false },
+  sourceKey: { type: DataTypes.STRING(240), allowNull: true },
   readAt: { type: DataTypes.DATE, allowNull: true },
 }, { timestamps: true });
 

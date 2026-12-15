@@ -25,6 +25,7 @@ const schema = z.object({
   responsible: z.string().trim().max(100).optional(),
   materialsText: z.string().max(1000).optional(),
   startsAt: z.string().min(1, "Selecciona fecha y hora"),
+  reminderAt: z.string().optional(),
   status: z.enum(["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
 });
 
@@ -118,6 +119,7 @@ function ActivityForm({ activity, close }: { activity: ActivityRecord | null; cl
       responsible: activity?.responsible ?? "",
       materialsText: activity?.materials?.join(", ") ?? "",
       startsAt: activity?.startsAt ? activity.startsAt.slice(0, 16) : "",
+      reminderAt: activity?.reminderAt ? activity.reminderAt.slice(0, 16) : "",
       status: activity?.status ?? "PLANNED",
     },
   });
@@ -127,6 +129,7 @@ function ActivityForm({ activity, close }: { activity: ActivityRecord | null; cl
         ? serviceApi.activities.update(activity.id, {
             ...input,
             startsAt: new Date(input.startsAt).toISOString(),
+            reminderAt: input.reminderAt ? new Date(input.reminderAt).toISOString() : null,
             materials:
               input.materialsText
                 ?.split(",")
@@ -136,6 +139,7 @@ function ActivityForm({ activity, close }: { activity: ActivityRecord | null; cl
         : serviceApi.activities.create({
             ...input,
             startsAt: new Date(input.startsAt).toISOString(),
+            reminderAt: input.reminderAt ? new Date(input.reminderAt).toISOString() : null,
             materials:
               input.materialsText
                 ?.split(",")
@@ -201,6 +205,12 @@ function ActivityForm({ activity, close }: { activity: ActivityRecord | null; cl
           <Form.Group className="mb-3">
             <Form.Label>Ubicación</Form.Label>
             <Form.Control {...form.register("location")} />
+          </Form.Group>
+        </Col>
+        <Col xs={12} md={6}>
+          <Form.Group className="mb-3">
+            <Form.Label>Recordatorio</Form.Label>
+            <Form.Control type="datetime-local" {...form.register("reminderAt")} />
           </Form.Group>
         </Col>
         <Col xs={12} md={6}>

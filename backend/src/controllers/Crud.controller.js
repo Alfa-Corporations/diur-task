@@ -1,7 +1,7 @@
 const CrudServices = require('../services/CrudServices');
 
-module.exports = (Model, entityType) => {
-  const services = new CrudServices(Model);
+module.exports = (Model, entityType, servicesOverride) => {
+  const services = servicesOverride || new CrudServices(Model);
   /** Envia o sincroniza la informacion gestionada por emit. */
   const emit = (req, action, entity) => {
     const io = req.app.get('io');

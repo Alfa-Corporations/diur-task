@@ -11,11 +11,21 @@ const { NotificationPreference, Notification, RefreshSession, Attendance } = req
 const OrganizationUnit = require('./OrganizationUnit.model');
 const MeetingShare = require('./MeetingShare.model');
 const Calling = require('./Calling.model');
+const {
+  CallingResponsibility,
+  CallingActivity,
+  CallingResource,
+  MemberCalling,
+  CallingContentHistory,
+  CallingPermission,
+  MemberActivityHistory,
+} = require('./CallingModule.model');
 
 module.exports = {
   User, Task, Meeting, Agreement, Activity, CalendarEvent,
   CommunicationTemplate, CommunicationMessage,
   Goal, Habit, DiaryEntry, ScriptureStudy, LibraryItem,
   NotificationPreference, Notification, RefreshSession, Attendance,
-  OrganizationUnit, MeetingShare, Calling,
+  OrganizationUnit, MeetingShare, Calling, CallingResponsibility, CallingActivity, MemberCalling,
+  CallingResource, CallingContentHistory, CallingPermission, MemberActivityHistory,
 };

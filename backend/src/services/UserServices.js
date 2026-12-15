@@ -1,7 +1,8 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { Op } = require('sequelize');
-const { User, RefreshSession, OrganizationUnit, Calling } = require('../models');
+const db = require('../utils/database');
+const { User, RefreshSession, OrganizationUnit, Calling, MemberCalling } = require('../models');
 const getJwtSecret = require('../utils/jwtSecret');
 
 class Services {
@@ -50,7 +51,7 @@ class Services {
         }
     }
     /** Actualiza o modifica el estado gestionado por update. */
-    static async update(id, body) {
+    static async update(id, body, actingAdminId) {
         try {
             const user = await User.findByPk(id);
             if (!user) throw Object.assign(new Error('Usuario no encontrado'), { status: 404 });
@@ -65,7 +66,57 @@ class Services {
                 if (!calling) throw Object.assign(new Error('Selecciona un llamamiento activo del catálogo'), { status: 400 });
                 changes.calling = calling.name;
             }
-            await user.update(changes);
+            const effectiveCallingName = changes.calling || user.calling;
+            const effectiveCalling = user.membershipStatus === 'APPROVED' &&
+                (changes.calling !== undefined || changes.unitId !== undefined) &&
+                effectiveCallingName
+                ? await Calling.findOne({
+                    where: { name: { [Op.iLike]: effectiveCallingName.trim() }, isActive: true },
+                })
+                : null;
+            const effectiveUnitId = changes.unitId || user.unitId || null;
+            await db.transaction(async transaction => {
+                await user.update(changes, { transaction });
+                if (!effectiveCalling) return;
+                const primary = await MemberCalling.findOne({
+                    where: { userId: user.id, assignmentType: 'FORMAL_ASSIGNMENT', isPrimary: true },
+                    transaction,
+                });
+                const sameCalling = await MemberCalling.findOne({
+                    where: {
+                        userId: user.id,
+                        callingId: effectiveCalling.id,
+                        assignmentType: 'FORMAL_ASSIGNMENT',
+                    },
+                    transaction,
+                });
+                if (sameCalling) {
+                    if (primary && primary.id !== sameCalling.id) {
+                        await primary.update({ isPrimary: false }, { transaction });
+                    }
+                    await sameCalling.update({
+                        isPrimary: true,
+                        organizationUnitId: effectiveUnitId,
+                        assignedBy: actingAdminId || null,
+                    }, { transaction });
+                } else if (primary) {
+                    await primary.update({
+                        callingId: effectiveCalling.id,
+                        organizationUnitId: effectiveUnitId,
+                        assignedBy: actingAdminId || null,
+                    }, { transaction });
+                } else {
+                    await MemberCalling.create({
+                        userId: user.id,
+                        callingId: effectiveCalling.id,
+                        assignmentType: 'FORMAL_ASSIGNMENT',
+                        isPrimary: true,
+                        startedAt: null,
+                        assignedBy: actingAdminId || null,
+                        organizationUnitId: effectiveUnitId,
+                    }, { transaction });
+                }
+            });
             return user.toSafeJSON();
         } catch (error) {
             throw error;

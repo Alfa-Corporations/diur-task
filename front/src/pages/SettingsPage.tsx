@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Form } from "react-bootstrap";
+import { Alert, Button, Card, Col, Form, Row } from "react-bootstrap";
 import { api } from "../lib/api";
 import { synchronizeAccount } from "../lib/sync-service";
 import { getCurrentUser } from "../features/auth/auth.api";
@@ -14,7 +14,22 @@ interface NotificationPreferences {
   habits: boolean;
   sync: boolean;
   pushEnabled: boolean;
+  remindersEnabled: boolean;
+  allowedStartHour: number;
+  allowedEndHour: number;
+  timeZone: string;
 }
+
+type BooleanPreferenceKey =
+  | "tasks"
+  | "deadlines"
+  | "meetings"
+  | "activities"
+  | "goals"
+  | "habits"
+  | "sync"
+  | "pushEnabled"
+  | "remindersEnabled";
 
 /** Renderiza la página Settings. */
 export function SettingsPage() {
@@ -32,7 +47,11 @@ export function SettingsPage() {
   const [draft, setDraft] = useState<NotificationPreferences | null>(null);
   const preferences = draft ?? preferencesQuery.data;
   const saveMutation = useMutation({
-    mutationFn: (input: NotificationPreferences) => api.patch("/notifications/preferences", input),
+    mutationFn: (input: NotificationPreferences) =>
+      api.patch("/notifications/preferences", {
+        ...input,
+        timeZone: input.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications", "preferences"] });
       setSaved("Preferencias guardadas.");
@@ -81,7 +100,8 @@ export function SettingsPage() {
                 ["habits", "Hábitos"],
                 ["sync", "Sincronización"],
                 ["pushEnabled", "Notificaciones del dispositivo"],
-              ] as Array<[keyof NotificationPreferences, string]>
+                ["remindersEnabled", "Recordatorios programados dentro de la aplicación"],
+              ] as Array<[BooleanPreferenceKey, string]>
             ).map(([key, label]) => (
               <Form.Check
                 className="mb-2"
@@ -92,10 +112,70 @@ export function SettingsPage() {
                 onChange={() => toggle(key)}
               />
             ))}
+            <p className="small text-muted mt-2">
+              Las notificaciones push no están conectadas a un proveedor en este despliegue. Los
+              recordatorios programados se entregan en el centro de notificaciones de la aplicación.
+            </p>
+            <hr />
+            <h3 className="h6">Horario y zona horaria</h3>
+            <Row className="g-3">
+              <Col xs={12} sm={6}>
+                <Form.Label htmlFor="notification-start-hour">Permitir desde (hora local)</Form.Label>
+                <Form.Select
+                  id="notification-start-hour"
+                  value={preferences.allowedStartHour}
+                  onChange={(event) =>
+                    setDraft({
+                      ...preferences,
+                      allowedStartHour: Number(event.target.value),
+                    })
+                  }
+                >
+                  {Array.from({ length: 24 }, (_, hour) => (
+                    <option key={hour} value={hour}>{`${String(hour).padStart(2, "0")}:00`}</option>
+                  ))}
+                </Form.Select>
+              </Col>
+              <Col xs={12} sm={6}>
+                <Form.Label htmlFor="notification-end-hour">Permitir hasta (hora local)</Form.Label>
+                <Form.Select
+                  id="notification-end-hour"
+                  value={preferences.allowedEndHour}
+                  onChange={(event) =>
+                    setDraft({
+                      ...preferences,
+                      allowedEndHour: Number(event.target.value),
+                    })
+                  }
+                >
+                  {Array.from({ length: 24 }, (_, hour) => (
+                    <option key={hour} value={hour}>{`${String(hour).padStart(2, "0")}:00`}</option>
+                  ))}
+                </Form.Select>
+              </Col>
+              <Col xs={12}>
+                <Form.Label htmlFor="notification-time-zone">Zona horaria IANA</Form.Label>
+                <Form.Control
+                  id="notification-time-zone"
+                  maxLength={80}
+                  value={preferences.timeZone}
+                  onChange={(event) => setDraft({ ...preferences, timeZone: event.target.value })}
+                  placeholder="America/Mexico_City"
+                />
+              </Col>
+            </Row>
+            {preferences.allowedStartHour === preferences.allowedEndHour && (
+              <Form.Text className="text-danger">
+                La hora inicial y final deben ser distintas.
+              </Form.Text>
+            )}
             <div className="form-actions mt-3">
               <Button
                 onClick={() => saveMutation.mutate(preferences)}
-                disabled={saveMutation.isPending}
+                disabled={
+                  saveMutation.isPending ||
+                  preferences.allowedStartHour === preferences.allowedEndHour
+                }
               >
                 {saveMutation.isPending ? "Guardando..." : "Guardar preferencias"}
               </Button>

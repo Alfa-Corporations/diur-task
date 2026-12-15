@@ -1,2 +1,3 @@
 const { Activity } = require('../models');
-module.exports = require('./Crud.controller')(Activity, 'activity');
+const services = require('../services/ActivityServices');
+module.exports = require('./Crud.controller')(Activity, 'activity', services);

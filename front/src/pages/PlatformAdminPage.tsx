@@ -10,6 +10,7 @@ import {
 } from "../features/auth/auth.api";
 import { currentUserQueryKey } from "../features/auth/auth.keys";
 import { api } from "../lib/api";
+import { CallingPermissionsPanel } from "../components/CallingPermissionsPanel";
 
 type UnitType = "STAKE" | "DISTRICT" | "WARD" | "BRANCH";
 
@@ -242,6 +243,10 @@ export function PlatformAdminPage() {
         </div>
       </div>
 
+      <CallingPermissionsPanel
+        members={membersQuery.data ?? []}
+        units={activeUnits}
+      />
       <Card className="dashboard-card mb-4">
         <Card.Header>
           <h2>Catálogo de llamamientos</h2>

@@ -18,6 +18,7 @@ const schema = z.object({
   description: z.string().trim().max(4000).optional(),
   location: z.string().trim().max(240).optional(),
   startsAt: z.string().min(1, "Selecciona fecha y hora"),
+  reminderAt: z.string().optional(),
   durationMinutes: z.number().int().min(5).max(1440),
   status: z.enum(["SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]),
   participantsText: z.string().max(1200).optional(),
@@ -359,6 +360,7 @@ function MeetingForm({ meeting, close }: { meeting: MeetingRecord | null; close:
       description: meeting?.description ?? "",
       location: meeting?.location ?? "",
       startsAt: meeting?.startsAt ? meeting.startsAt.slice(0, 16) : "",
+      reminderAt: meeting?.reminderAt ? meeting.reminderAt.slice(0, 16) : "",
       durationMinutes: meeting?.durationMinutes ?? 60,
       status: meeting?.status ?? "SCHEDULED",
       participantsText:
@@ -419,6 +421,7 @@ function MeetingForm({ meeting, close }: { meeting: MeetingRecord | null; close:
         description: input.description,
         location: input.location,
         startsAt: new Date(input.startsAt).toISOString(),
+        reminderAt: input.reminderAt ? new Date(input.reminderAt).toISOString() : null,
         durationMinutes: input.durationMinutes,
         status: input.status,
         participants,
@@ -481,6 +484,12 @@ function MeetingForm({ meeting, close }: { meeting: MeetingRecord | null; close:
             <Form.Control.Feedback type="invalid">
               {form.formState.errors.startsAt?.message}
             </Form.Control.Feedback>
+          </Form.Group>
+        </Col>
+        <Col xs={12} md={4}>
+          <Form.Group className="mb-3">
+            <Form.Label>Recordatorio</Form.Label>
+            <Form.Control type="datetime-local" {...form.register("reminderAt")} />
           </Form.Group>
         </Col>
         <Col xs={12} md={4}>
