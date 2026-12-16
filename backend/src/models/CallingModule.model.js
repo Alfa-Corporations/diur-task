@@ -28,7 +28,10 @@ const CallingResponsibility = db.define(
   },
   {
     timestamps: true,
-    indexes: [{ fields: ["callingId", "organizationUnitId", "isActive"] }],
+    indexes: [{
+      name: "calling_responsibilities_calling_id_organization_unit_id_is_act",
+      fields: ["callingId", "organizationUnitId", "isActive"],
+    }],
   },
 );
 
