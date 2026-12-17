@@ -184,9 +184,10 @@ const MemberActivityHistory = db.define(
     details: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
   },
   {
+    tableName: "calling_content_history",
     timestamps: true,
     updatedAt: false,
-    indexes: [{ fields: ["userId", "createdAt"] }, { fields: ["callingId", "createdAt"] }],
+    indexes: [{ fields: ["callingId", "createdAt"] }],
   },
 );
 
